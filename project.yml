@@ -14,7 +14,7 @@ settings:
     DEVELOPMENT_TEAM: AWKRHJQWS9
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
@@ -47,6 +47,8 @@ targets:
       path: Ciunas/Info.plist
       properties:
         CFBundleDisplayName: Ciúnas
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NFCReaderUsageDescription: Ciúnas reads your Ciúnas tag to start and stop blocking.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
@@ -84,6 +86,8 @@ targets:
       path: CiunasShield/Info.plist
       properties:
         CFBundleDisplayName: Ciúnas Shield
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldConfigurationExtension
@@ -116,6 +120,8 @@ targets:
       path: CiunasMonitor/Info.plist
       properties:
         CFBundleDisplayName: Ciúnas Monitor
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CiunasMonitorExtension
