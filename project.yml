@@ -1,0 +1,127 @@
+# XcodeGen project description.
+# The Xcode project is generated from this file on the build machine
+# (run: xcodegen generate). Do not edit the .xcodeproj by hand.
+
+name: Ciunas
+
+options:
+  deploymentTarget:
+    iOS: "17.0"
+
+settings:
+  base:
+    # Nigel's Apple Developer team.
+    DEVELOPMENT_TEAM: AWKRHJQWS9
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  Ciunas:
+    type: application
+    platform: iOS
+    sources:
+      - Ciunas
+      - Shared
+    dependencies:
+      # Built into the app, so iOS can find them.
+      - target: CiunasShield
+      - target: CiunasMonitor
+    scheme: {}
+    settings:
+      base:
+        # Based on the forme-official.com domain, written backwards.
+        # A bundle ID cannot be changed after release.
+        PRODUCT_BUNDLE_IDENTIFIER: com.forme-official.ciunas
+        PRODUCT_NAME: Ciunas
+        TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        # Release is only built by the "Send to TestFlight" workflow, which
+        # makes these profiles for each run (.github/scripts/signing.py).
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: Apple Distribution
+          PROVISIONING_PROFILE_SPECIFIER: Ciunas CI App
+    info:
+      path: Ciunas/Info.plist
+      properties:
+        CFBundleDisplayName: Ciúnas
+        NFCReaderUsageDescription: Ciúnas reads your Ciúnas tag to start and stop blocking.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Ciunas/Ciunas.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.developer.nfc.readersession.formats:
+          - TAG
+        # Shared with CiunasMonitor, so it can see the current block.
+        com.apple.security.application-groups:
+          - group.com.forme-official.ciunas
+
+  # The screen shown over a blocked app, in Ciúnas colours.
+  # Needs its own Family Controls approval from Apple, for its own bundle ID.
+  CiunasShield:
+    type: app-extension
+    platform: iOS
+    sources:
+      - CiunasShield
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.forme-official.ciunas.shield
+        TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        # Release is only built by the "Send to TestFlight" workflow, which
+        # makes these profiles for each run (.github/scripts/signing.py).
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: Apple Distribution
+          PROVISIONING_PROFILE_SPECIFIER: Ciunas CI Shield
+    info:
+      path: CiunasShield/Info.plist
+      properties:
+        CFBundleDisplayName: Ciúnas Shield
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldConfigurationExtension
+    entitlements:
+      path: CiunasShield/CiunasShield.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+
+  # Ends a block when its timer runs out, and brings blocking back after a break,
+  # even when the app is closed. iOS wakes it at the times Ciúnas sets.
+  # Needs its own Family Controls approval from Apple, for its own bundle ID.
+  CiunasMonitor:
+    type: app-extension
+    platform: iOS
+    sources:
+      - CiunasMonitor
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.forme-official.ciunas.monitor
+        TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        # Release is only built by the "Send to TestFlight" workflow, which
+        # makes these profiles for each run (.github/scripts/signing.py).
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: Apple Distribution
+          PROVISIONING_PROFILE_SPECIFIER: Ciunas CI Monitor
+    info:
+      path: CiunasMonitor/Info.plist
+      properties:
+        CFBundleDisplayName: Ciúnas Monitor
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CiunasMonitorExtension
+    entitlements:
+      path: CiunasMonitor/CiunasMonitor.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups:
+          - group.com.forme-official.ciunas

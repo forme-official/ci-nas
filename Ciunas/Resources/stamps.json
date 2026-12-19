@@ -1,0 +1,83 @@
+{
+  "_readme": "Stamp art for the Activity stamp card. Each name is an image in Assets.xcassets/Stamps (stamp-<name>). Each month uses its own 'stamps' first, in a shuffled order, then the core set. Add a month's 8 themed drawings by adding the images and listing them here; no code change is needed. 'color' tints the postmark and the reward badge.",
+  "core": [
+    "core-benbulben",
+    "core-lighthouse",
+    "core-sheep",
+    "core-round-tower",
+    "core-dolmen",
+    "core-currach",
+    "core-castle",
+    "core-cliffs",
+    "core-night",
+    "core-sunset",
+    "core-strandhill",
+    "core-cottage"
+  ],
+  "months": {
+    "1": {
+      "theme": "Fresh start",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "2": {
+      "theme": "St Brigid",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "3": {
+      "theme": "St Patrick's",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "4": {
+      "theme": "Spring",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "5": {
+      "theme": "Bealtaine",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "6": {
+      "theme": "Long days",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "7": {
+      "theme": "Seaside",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "8": {
+      "theme": "Harvest",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "9": {
+      "theme": "Back to it",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "10": {
+      "theme": "Samhain",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "11": {
+      "theme": "Cosy",
+      "color": "#2D5A3D",
+      "stamps": []
+    },
+    "12": {
+      "theme": "Christmas",
+      "color": "#2D5A3D",
+      "stamps": []
+    }
+  },
+  "reward": {
+    "percent": 10,
+    "shopURL": "https://forme-official.com"
+  }
+}

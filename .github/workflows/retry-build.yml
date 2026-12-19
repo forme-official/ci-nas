@@ -1,0 +1,68 @@
+# Re-runs "Build check" when GitHub could not find a free Mac to run it on.
+# It does NOT retry when the build ran and failed because of the code:
+# those errors need fixing, and retrying would only waste build minutes.
+#
+# Plan: up to 2 retries on the normal (Intel) Mac, 5 minutes apart.
+# If there is still no free Mac, one last try on an Apple-chip Mac.
+# Runs on a cheap Linux machine. Sends nothing anywhere outside GitHub.
+
+name: Retry build if no Mac was free
+
+on:
+  workflow_run:
+    workflows: ["Build check"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+# Only one watcher per branch. A newer push replaces the older watcher.
+concurrency:
+  group: retry-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  retry:
+    # Only for normal pushes, so the Intel try at the end can't start another round.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Retry while no Mac was free
+        run: |
+          never_started() {
+            # A build that never got a Mac has no steps at all.
+            steps=$(gh run view "$RUN_ID" -R "$REPO" --json jobs --jq '[.jobs[].steps | length] | add // 0')
+            [ "$steps" -eq 0 ]
+          }
+
+          for try in 1 2; do
+            conclusion=$(gh run view "$RUN_ID" -R "$REPO" --json conclusion --jq .conclusion)
+            if [ "$conclusion" = "success" ]; then
+              echo "Build passed."
+              exit 0
+            fi
+            if ! never_started; then
+              echo "The build ran and failed because of the code. Not retrying."
+              exit 0
+            fi
+            echo "No Mac was free. Waiting 5 minutes, then retry $try of 2."
+            sleep 300
+            gh run rerun "$RUN_ID" -R "$REPO"
+            sleep 30
+            gh run watch "$RUN_ID" -R "$REPO" --interval 60 > /dev/null || true
+          done
+
+          conclusion=$(gh run view "$RUN_ID" -R "$REPO" --json conclusion --jq .conclusion)
+          if [ "$conclusion" != "success" ] && never_started; then
+            echo "Still no Mac. Last try on the other kind of Mac."
+            gh workflow run build-check.yml -R "$REPO" --ref "$BRANCH" -f runner=macos-latest
+          fi

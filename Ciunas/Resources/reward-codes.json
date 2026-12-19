@@ -1,0 +1,42 @@
+{
+  "_readme": "FORME discount codes, one list per month (\"YYYY-MM\"), made in Shopify by Nigel with start and end dates for that month. When someone fills a card, the app picks one from the list and keeps it. A list can hold one shared code (e.g. [\"CIUNAS-JAN27\"]) or many single-use codes. These are visible to anyone who reads the repo, which is fine. No Shopify keys ever go in the app.",
+  "2026-12": [
+    "CIUNAS-DEC26"
+  ],
+  "2027-01": [
+    "CIUNAS-JAN27"
+  ],
+  "2027-02": [
+    "CIUNAS-FEB27"
+  ],
+  "2027-03": [
+    "CIUNAS-MAR27"
+  ],
+  "2027-04": [
+    "CIUNAS-APR27"
+  ],
+  "2027-05": [
+    "CIUNAS-MAY27"
+  ],
+  "2027-06": [
+    "CIUNAS-JUN27"
+  ],
+  "2027-07": [
+    "CIUNAS-JUL27"
+  ],
+  "2027-08": [
+    "CIUNAS-AUG27"
+  ],
+  "2027-09": [
+    "CIUNAS-SEP27"
+  ],
+  "2027-10": [
+    "CIUNAS-OCT27"
+  ],
+  "2027-11": [
+    "CIUNAS-NOV27"
+  ],
+  "2027-12": [
+    "CIUNAS-DEC27"
+  ]
+}

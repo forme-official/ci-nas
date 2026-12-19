@@ -1,0 +1,155 @@
+# Builds a signed copy of Ciúnas and sends it to TestFlight.
+# Only runs when started by hand: Actions → Send to TestFlight → Run workflow.
+#
+# Signing: .github/scripts/signing.py uses the App Store Connect API key to make
+# a distribution certificate and App Store profiles for this run only, and
+# revokes and deletes them at the end. The key is kept in GitHub secrets,
+# written to a temporary file for this run only, and deleted at the end.
+#
+# Secrets needed (Settings → Secrets and variables → Actions):
+#   ASC_KEY_ID      the key's ID, e.g. 2X9R4HXF34
+#   ASC_ISSUER_ID   the Issuer ID shown above the list of keys
+#   ASC_KEY_P8      the whole text of the downloaded AuthKey_….p8 file
+
+name: Send to TestFlight
+
+on:
+  workflow_dispatch:
+
+# Never two uploads at once.
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      # Each upload needs a higher build number than the last.
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The temporary folder is only known once the job is running.
+      - name: Set file paths
+        run: |
+          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey.p8" >> "$GITHUB_ENV"
+          echo "ARCHIVE=$RUNNER_TEMP/Ciunas.xcarchive" >> "$GITHUB_ENV"
+
+      - name: Check the secrets are set
+        run: |
+          for name in ASC_KEY_ID ASC_ISSUER_ID; do
+            if [ -z "${!name}" ]; then echo "::error::Secret $name is missing."; exit 1; fi
+          done
+
+      - name: Save the API key for this run only
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if [ -z "$ASC_KEY_P8" ]; then echo "::error::Secret ASC_KEY_P8 is missing."; exit 1; fi
+          mkdir -p "$(dirname "$KEY_PATH")"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Make this run's certificate and profiles
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "pyjwt[crypto]==2.10.1" "cryptography==44.0.2"
+          "$RUNNER_TEMP/venv/bin/python" .github/scripts/signing.py setup
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      # Apple only accepts uploads built with Xcode 26 or later
+      # (Xcode 27 or later from April 2027). Picks the newest one on the Mac.
+      - name: Use the newest Xcode
+        run: |
+          echo "Xcodes on this Mac:"; ls -d /Applications/Xcode*.app
+          # Release versions only, e.g. Xcode_26.1.app (not betas).
+          newest=$(python3 -c '
+          import glob, re
+          found = [m.group(1) for p in glob.glob("/Applications/Xcode_*.app")
+                   if (m := re.fullmatch(r"/Applications/Xcode_([0-9.]+)\.app", p))]
+          print(max(found, key=lambda v: [int(x) for x in v.split(".") if x]) if found else "")
+          ')
+          major=${newest%%.*}
+          major=${major:-0}
+          if [ -z "$newest" ] || [ "$major" -lt 26 ]; then
+            echo "::error::This Mac has no Xcode 26 or later (newest is ${newest:-none}). Apple won't accept the upload."
+            exit 1
+          fi
+          sudo xcode-select -s "/Applications/Xcode_${newest}.app"
+          xcodebuild -version
+
+      # Release settings in project.yml point at the profiles made above.
+      - name: Build a signed archive
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Ciunas.xcodeproj \
+            -scheme Ciunas \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            archive 2>&1 | tee build.log
+
+      - name: Send to TestFlight
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>AWKRHJQWS9</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.forme-official.ciunas</key><string>Ciunas CI App</string>
+              <key>com.forme-official.ciunas.shield</key><string>Ciunas CI Shield</string>
+              <key>com.forme-official.ciunas.monitor</key><string>Ciunas CI Monitor</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee -a build.log
+          echo "Sent build $BUILD_NUMBER. It shows in TestFlight once Apple has processed it, usually 10 to 30 minutes."
+
+      # Puts the error lines at the top of the run page under "Annotations".
+      - name: List the errors
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            grep -E "error:|error [A-Z]+[0-9]*:" build.log | sort -u | head -n 10 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+
+      - name: Revoke this run's certificate and profiles
+        if: always()
+        run: |
+          if [ -x "$RUNNER_TEMP/venv/bin/python" ]; then
+            "$RUNNER_TEMP/venv/bin/python" .github/scripts/signing.py cleanup
+          fi
+
+      - name: Delete the API key
+        if: always()
+        run: rm -rf "$(dirname "$KEY_PATH")"

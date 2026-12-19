@@ -1,0 +1,202 @@
+import FamilyControls
+import SwiftUI
+
+/// Settings tab: apps, key, breaks, stop app deleting, and About.
+/// The first three are locked while blocking is on, so they can't be used to get around it.
+struct SettingsView: View {
+  @EnvironmentObject private var state: AppState
+
+  @State private var showPicker = false
+  @State private var showAbout = false
+
+  private var locked: Bool { state.isBlocking }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        Text("Settings")
+          .screenTitle()
+          .frame(minHeight: 44)
+          .padding(.bottom, 4)
+
+        if !state.screenTimeAllowed {
+          screenTimeRow
+        }
+
+        VStack(spacing: 0) {
+          SettingsRow(
+            icon: "square.grid.2x2",
+            title: "Apps to block",
+            detail: locked ? "Locked while blocking" : appsDetail,
+            help:
+              "Choose the apps you want out of reach. You can pick single apps or whole groups, such as Social. They are blocked only while blocking is on."
+          ) {
+            Button("Change") { showPicker = true }
+              .disabled(locked || !state.screenTimeAllowed)
+          }
+
+          divider
+
+          SettingsRow(
+            icon: "key",
+            title: "Your Ciúnas",
+            detail: locked ? "Locked while blocking" : (state.hasPairedKey ? "Paired" : "Not paired yet"),
+            help:
+              "Your Ciúnas is the only thing that stops blocking. Pair it once. Then keep it somewhere out of reach, such as in the car."
+          ) {
+            Button(state.hasPairedKey ? "Replace" : "Pair") { state.pairKey() }
+              .disabled(locked)
+          }
+
+          divider
+
+          SettingsRow(
+            icon: "cup.and.saucer",
+            title: "Breaks",
+            detail: locked ? "Locked while blocking" : breakDetail,
+            help:
+              "Lets you take a short break while blocking is on. Your apps open for the time set here, then blocking comes back by itself, even if Ciúnas is closed. Choose Off to have no breaks."
+          ) {
+            Menu {
+              Picker("Break length", selection: $state.breakMinutes) {
+                ForEach(Self.breakOptions, id: \.self) { minutes in
+                  Text(minutes == 0 ? "Off" : "\(minutes) minutes").tag(minutes)
+                }
+              }
+            } label: {
+              Text("Change")
+            }
+            .disabled(locked)
+          }
+
+          divider
+
+          SettingsRow(
+            icon: "checkmark.shield",
+            title: "Stop app deleting",
+            detail: "No app can be deleted while blocking is on",
+            badge: true,
+            help:
+              "Without this, you could delete Ciúnas to get your apps back. With it on, your iPhone will not delete any app while blocking is on. Deleting works again as soon as blocking stops."
+          ) {
+            Toggle("Stop app deleting", isOn: $state.stopAppDeletion)
+              .labelsHidden()
+              .tint(Theme.mint)
+              .disabled(locked)
+          }
+        }
+        .cardStyle()
+
+        Button {
+          showAbout = true
+        } label: {
+          HStack(spacing: 14) {
+            IconTile(systemName: "info.circle")
+            VStack(alignment: .leading, spacing: 2) {
+              Text("About Ciúnas")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.text)
+              Text("Privacy, support and credits")
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+              .foregroundStyle(Theme.muted)
+          }
+          .padding(.horizontal, 18)
+          .padding(.vertical, 16)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .cardStyle()
+
+        Text("Nothing leaves your iPhone. No account. No tracking.")
+          .font(.footnote)
+          .foregroundStyle(Theme.secondary)
+          .padding(.horizontal, 6)
+      }
+      .padding(.horizontal, 20)
+      .padding(.top, 8)
+      .padding(.bottom, 24)
+    }
+    .background(Theme.background.ignoresSafeArea())
+    .familyActivityPicker(isPresented: $showPicker, selection: $state.selection)
+    .sheet(isPresented: $showAbout) {
+      AboutView()
+    }
+  }
+
+  private var screenTimeRow: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Screen Time is not allowed. Ciúnas cannot block apps without it.")
+        .font(.subheadline)
+        .foregroundStyle(Theme.secondary)
+      Button("Allow Screen Time") { state.askForScreenTime() }
+        .buttonStyle(PrimaryButtonStyle())
+    }
+    .padding(18)
+    .cardStyle()
+  }
+
+  private var divider: some View {
+    Rectangle().fill(Theme.border).frame(height: 1)
+  }
+
+  /// In minutes. 0 means off. 15 is the shortest iOS allows.
+  private static let breakOptions = [0, 15, 30, 60]
+
+  private var breakDetail: String {
+    state.breakMinutes == 0 ? "Off" : "\(state.breakMinutes) minutes each"
+  }
+
+  private var appsDetail: String {
+    switch state.chosenCount {
+    case 0: return "Nothing chosen yet"
+    case 1: return "1 app or group chosen"
+    default: return "\(state.chosenCount) apps or groups chosen"
+    }
+  }
+}
+
+/// One row: icon, title with ?, a line of detail, and a control on the right.
+private struct SettingsRow<Control: View>: View {
+  let icon: String
+  let title: String
+  let detail: String
+  var badge = false
+  let help: String
+  @ViewBuilder var control: () -> Control
+
+  var body: some View {
+    HStack(spacing: 14) {
+      IconTile(systemName: icon)
+
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 0) {
+          Text(title)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Theme.text)
+          HelpButton(title: title, text: help)
+            .padding(.vertical, -10)
+        }
+        if badge {
+          RecommendedBadge()
+        }
+        Text(detail)
+          .font(.subheadline)
+          .foregroundStyle(Theme.muted)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+
+      Spacer(minLength: 8)
+
+      control()
+        .font(.subheadline.weight(.semibold))
+        .tint(Theme.mint)
+        .frame(minHeight: 44)
+    }
+    .padding(.horizontal, 18)
+    .padding(.vertical, 12)
+  }
+}
