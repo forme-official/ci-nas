@@ -10,6 +10,8 @@ struct SetupView: View {
   @State private var page = 0
   @State private var showPicker = false
   @State private var isWorking = false
+  /// Chose "Set up later" on the pairing page: shows where to pair it instead.
+  @State private var pairLater = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -58,6 +60,14 @@ struct SetupView: View {
         title: "Choose apps to block",
         text: "Pick the apps or groups that pull you in the most. Everything else keeps working as normal.",
         note: "You can change your choice later in Settings."
+      )
+    case 3 where pairLater:
+      SetupPage(
+        icon: "key",
+        step: 3,
+        title: "Pair it later",
+        text: "When you have your Ciúnas, open Settings at the bottom right of the app. Next to Your Ciúnas, tap Pair.",
+        note: "You can't start blocking until your Ciúnas is paired, because it is what switches your apps back on."
       )
     case 3:
       SetupPage(
@@ -138,6 +148,14 @@ struct SetupView: View {
         .buttonStyle(PrimaryButtonStyle())
         .disabled(isWorking)
 
+      if page == 3 {
+        Button(pairLater ? "Pair it now instead" : "I don't have it yet, set up later") {
+          pairLater.toggle()
+        }
+        .buttonStyle(LinkButtonStyle())
+        .padding(.vertical, -10)
+      }
+
       Text(smallPrint)
         .font(.footnote)
         .foregroundStyle(Theme.secondary)
@@ -169,7 +187,7 @@ struct SetupView: View {
     case 0: return "Get started"
     case 1: return state.screenTimeAllowed ? "Next" : "Allow Screen Time"
     case 2: return "Choose apps"
-    case 3: return "Pair Ciúnas"
+    case 3: return pairLater ? "Continue" : "Pair Ciúnas"
     default: return "Finish setup"
     }
   }
@@ -200,6 +218,8 @@ struct SetupView: View {
       }
     case 2:
       showPicker = true
+    case 3 where pairLater:
+      page = 4
     case 3:
       state.pairKey { paired in
         if paired { page = 4 }

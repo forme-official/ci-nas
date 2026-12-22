@@ -12,6 +12,13 @@ struct SettingsView: View {
   private var locked: Bool { state.isBlocking }
 
   var body: some View {
+    NavigationStack {
+      settings
+        .toolbar(.hidden, for: .navigationBar)
+    }
+  }
+
+  private var settings: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         Text("Settings")
@@ -40,12 +47,18 @@ struct SettingsView: View {
           SettingsRow(
             icon: "key",
             title: "Your Ciúnas",
-            detail: locked ? "Locked while blocking" : (state.hasPairedKey ? "Paired" : "Not paired yet"),
+            detail: locked ? "Locked while blocking" : pairedDetail,
             help:
-              "Your Ciúnas is the only thing that stops blocking. Pair it once. Then keep it somewhere out of reach, such as in the car."
+              "Your Ciúnas is the only thing that stops blocking. Pair it once. Then keep it somewhere out of reach, such as in the car. You can pair more than one, and any of them works."
           ) {
-            Button(state.hasPairedKey ? "Replace" : "Pair") { state.pairKey() }
-              .disabled(locked)
+            if state.hasPairedKey {
+              NavigationLink("Manage") { PairedTagsView() }
+                .foregroundStyle(Theme.mint)
+                .disabled(locked)
+            } else {
+              Button("Pair") { state.pairKey() }
+                .disabled(locked)
+            }
           }
 
           divider
@@ -148,6 +161,14 @@ struct SettingsView: View {
 
   private var breakDetail: String {
     state.breakMinutes == 0 ? "Off" : "\(state.breakMinutes) minutes each"
+  }
+
+  private var pairedDetail: String {
+    switch state.pairedTags.count {
+    case 0: return "Not paired yet"
+    case 1: return "1 paired. Add more in Manage"
+    default: return "\(state.pairedTags.count) paired"
+    }
   }
 
   private var appsDetail: String {

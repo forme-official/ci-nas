@@ -9,16 +9,16 @@ import Foundation
 /// Nothing is ever written to the key, and the ID never changes.
 final class KeyReader: NSObject, NFCTagReaderSessionDelegate {
   private var session: NFCTagReaderSession?
-  private var expectedID: String?
+  private var allowedIDs: Set<String>?
   private var onRead: ((String) -> Void)?
   private var onFail: ((String) -> Void)?
   private var finished = false
 
   /// Opens the iPhone's "Ready to Scan" sheet.
-  /// - Parameter expectedID: if set, any other key is refused inside the scan sheet.
+  /// - Parameter allowedIDs: if set, any other key is refused inside the scan sheet.
   func scan(
     prompt: String,
-    expectedID: String? = nil,
+    allowedIDs: Set<String>? = nil,
     onRead: @escaping (String) -> Void,
     onFail: @escaping (String) -> Void
   ) {
@@ -27,7 +27,7 @@ final class KeyReader: NSObject, NFCTagReaderSessionDelegate {
       return
     }
 
-    self.expectedID = expectedID
+    self.allowedIDs = allowedIDs
     self.onRead = onRead
     self.onFail = onFail
     finished = false
@@ -82,9 +82,9 @@ final class KeyReader: NSObject, NFCTagReaderSessionDelegate {
         return
       }
 
-      if let expectedID = self.expectedID, expectedID != id {
+      if let allowedIDs = self.allowedIDs, !allowedIDs.contains(id) {
         self.finished = true
-        session.invalidate(errorMessage: "That is not the Ciúnas paired with this iPhone.")
+        session.invalidate(errorMessage: "That Ciúnas is not paired with this iPhone.")
         return
       }
 

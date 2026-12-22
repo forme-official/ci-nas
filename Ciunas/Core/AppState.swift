@@ -9,13 +9,12 @@ struct Notice {
 
 /// Everything the screens need to know, and every action they can take.
 ///
-/// Blocking stops only with the paired key, or with an emergency unblock
+/// Blocking stops only with a paired Ciúnas, or with an emergency unblock
 /// (a few each month, after an "Are you sure?" step).
 final class AppState: ObservableObject {
   private enum Keys {
     static let selection = "chosenApps"
     static let stopAppDeletion = "stopAppDeletion"
-    static let pairedKey = "pairedKeyID"
     static let timerMinutes = "timerMinutes"
     static let breakMinutes = "breakMinutes"
   }
@@ -38,7 +37,8 @@ final class AppState: ObservableObject {
     didSet { UserDefaults.standard.set(breakMinutes, forKey: Keys.breakMinutes) }
   }
 
-  @Published private(set) var hasPairedKey: Bool
+  /// Every Ciúnas paired with this iPhone. Any of them starts and stops blocking.
+  @Published private(set) var pairedTags: [PairedTag]
   @Published private(set) var isBlocking: Bool
   @Published private(set) var endsAt: Date? = nil
   @Published private(set) var breakEndsAt: Date? = nil
@@ -56,7 +56,7 @@ final class AppState: ObservableObject {
     stopAppDeletion = UserDefaults.standard.object(forKey: Keys.stopAppDeletion) as? Bool ?? true
     timerMinutes = UserDefaults.standard.integer(forKey: Keys.timerMinutes)
     breakMinutes = UserDefaults.standard.integer(forKey: Keys.breakMinutes)
-    hasPairedKey = Keychain.read(Keys.pairedKey) != nil
+    pairedTags = PairedTags.load()
     BlockControl.reconcile()
     isBlocking = BlockControl.isBlocking()
     screenTimeAllowed = AuthorizationCenter.shared.authorizationStatus == .approved
@@ -75,6 +75,8 @@ final class AppState: ObservableObject {
   }
 
   var hasChosenApps: Bool { chosenCount > 0 }
+
+  var hasPairedKey: Bool { !pairedTags.isEmpty }
 
   var canStart: Bool {
     screenTimeAllowed && hasChosenApps && hasPairedKey
@@ -103,7 +105,7 @@ final class AppState: ObservableObject {
     isBlocking = BlockControl.isBlocking()
     readBlockState()
     screenTimeAllowed = AuthorizationCenter.shared.authorizationStatus == .approved
-    hasPairedKey = Keychain.read(Keys.pairedKey) != nil
+    pairedTags = PairedTags.load()
     emergencyLeft = EmergencyUnblocks.remaining()
     syncSessionWithBlock()
   }
@@ -133,7 +135,7 @@ final class AppState: ObservableObject {
 
   // MARK: - Key
 
-  /// Pairs a key, or replaces the paired key. Never while blocking.
+  /// Pairs a Ciúnas and adds it to the list. Never while blocking.
   func pairKey(then done: @escaping (Bool) -> Void = { _ in }) {
     guard !isBlocking else { return }
 
@@ -141,19 +143,42 @@ final class AppState: ObservableObject {
       prompt: "Hold the top of your iPhone near your Ciúnas.",
       onRead: { [weak self] id in
         guard let self else { return }
-        if Keychain.save(id, for: Keys.pairedKey) {
-          self.hasPairedKey = true
+        // Setup moves on in this case too, for example after reinstalling.
+        if let known = self.pairedTags.first(where: { $0.id == id }) {
+          self.notice = Notice(
+            title: "Already paired", text: "This one is \(known.name). It is ready to use.")
           done(true)
-        } else {
-          self.notice = Notice(title: "Could not save your Ciúnas", text: "Please try again.")
-          done(false)
+          return
         }
+        let tag = PairedTag(id: id, name: PairedTags.nextName(for: self.pairedTags))
+        done(self.saveTags(self.pairedTags + [tag]))
       },
       onFail: { [weak self] message in
         self?.notice = Notice(title: "Ciúnas not read", text: message)
         done(false)
       }
     )
+  }
+
+  func renameTag(_ tag: PairedTag, to name: String) {
+    let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !isBlocking, !name.isEmpty else { return }
+    saveTags(pairedTags.map { $0.id == tag.id ? PairedTag(id: tag.id, name: name) : $0 })
+  }
+
+  func removeTag(_ tag: PairedTag) {
+    guard !isBlocking else { return }
+    saveTags(pairedTags.filter { $0.id != tag.id })
+  }
+
+  @discardableResult
+  private func saveTags(_ tags: [PairedTag]) -> Bool {
+    let saved = PairedTags.save(tags)
+    pairedTags = PairedTags.load()
+    if !saved {
+      notice = Notice(title: "Could not save your Ciúnas", text: "Please try again.")
+    }
+    return saved
   }
 
   // MARK: - Start
@@ -211,7 +236,7 @@ final class AppState: ObservableObject {
 
   // MARK: - Stop
 
-  /// The only way to stop. It needs the paired key.
+  /// The only way to stop. It needs a paired Ciúnas.
   func stopWithKey() {
     guard isBlocking else { return }
     scanForPairedKey(prompt: "Hold your iPhone near your Ciúnas to stop blocking.") {
@@ -277,14 +302,14 @@ final class AppState: ObservableObject {
   }
 
   private func scanForPairedKey(prompt: String, then action: @escaping () -> Void) {
-    guard let pairedID = Keychain.read(Keys.pairedKey) else {
+    guard hasPairedKey else {
       notice = Notice(title: "No Ciúnas paired", text: "Pair your Ciúnas in Settings first.")
       return
     }
 
     reader.scan(
       prompt: prompt,
-      expectedID: pairedID,
+      allowedIDs: Set(pairedTags.map(\.id)),
       onRead: { _ in action() },
       onFail: { [weak self] message in
         self?.notice = Notice(title: "Ciúnas not read", text: message)
