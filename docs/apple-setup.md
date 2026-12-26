@@ -21,5 +21,10 @@ Steps, once the Apple Developer Program membership is active:
 6. Create an App Store Connect API key and add it to the GitHub repository as
    secrets. Never commit it or paste it into chat.
 
-Paid emergency unblocks (about €2 each) also need an in-app purchase product
-created in App Store Connect before they can be built.
+Paid emergency unblocks also need, in App Store Connect:
+
+- the Paid Apps Agreement, bank and tax details, all showing Active;
+- a **Consumable** in-app purchase with the product ID `ciunas.unblock.one`.
+  The app shows whatever price is set there.
+
+Until both are done the app says buying is not available.

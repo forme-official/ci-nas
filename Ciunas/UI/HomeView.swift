@@ -170,18 +170,22 @@ struct HomeView: View {
             }
 
             if state.emergencyAllowed {
-              Button("Emergency unblock") {
-                confirmEmergency = true
+              Button(state.shopBusy ? "Please wait…" : "Emergency unblock") {
+                emergencyTapped()
               }
               .buttonStyle(LinkButtonStyle())
+              .disabled(state.shopBusy)
             }
           }
         }
       }
       .padding(.bottom, 12)
       .alert(emergencyTitle, isPresented: $confirmEmergency) {
-        if state.emergencyLeft > 0 {
+        if hasUnblock {
           Button("Unblock now", role: .destructive) { state.emergencyUnblock() }
+          Button("Keep blocking", role: .cancel) {}
+        } else if let price = state.unblockPrice {
+          Button("Buy 1 for \(price)") { Task { await state.buyUnblock() } }
           Button("Keep blocking", role: .cancel) {}
         } else {
           Button("OK", role: .cancel) {}
@@ -207,20 +211,43 @@ struct HomeView: View {
     return date.formatted(date: .omitted, time: .shortened)
   }
 
+  private var hasUnblock: Bool { state.emergencyLeft > 0 || state.boughtLeft > 0 }
+
+  /// With none left, gets the price first so the popup can show it.
+  private func emergencyTapped() {
+    if hasUnblock {
+      confirmEmergency = true
+      return
+    }
+    Task { @MainActor in
+      await state.loadUnblockPrice()
+      // A timer may have ended the block while the App Store was answering.
+      if state.isBlocking { confirmEmergency = true }
+    }
+  }
+
   private var emergencyTitle: String {
-    state.emergencyLeft > 0 ? "Unblock without your Ciúnas?" : "No emergency unblocks left"
+    hasUnblock ? "Unblock without your Ciúnas?" : "No emergency unblocks left"
   }
 
   private var emergencyText: String {
     let refill = EmergencyUnblocks.nextRefillText()
-    switch state.emergencyLeft {
-    case 0:
-      return "You get \(EmergencyUnblocks.freePerMonth) each month. They refill on \(refill). Until then, only your Ciúnas stops blocking."
-    case 1:
-      return "This is your last one this month. They refill on \(refill)."
-    default:
-      return "You have \(state.emergencyLeft) left this month. They refill on \(refill)."
+    if state.emergencyLeft > 1 {
+      return "You have \(state.emergencyLeft) free ones left this month. They refill on \(refill)."
     }
+    if state.emergencyLeft == 1 {
+      return "This is your last free one this month. They refill on \(refill)."
+    }
+    if state.boughtLeft > 0 {
+      return "Your free ones are used up until \(refill). This uses one you bought. You have \(state.boughtLeft)."
+    }
+    let used = "You have used your \(EmergencyUnblocks.freePerMonth) free ones this month. They refill on \(refill)."
+    guard let price = state.unblockPrice else {
+      return used
+        + " Buying more is not available right now. Check your internet connection and try again."
+    }
+    return used
+      + " You can buy one for \(price), which unblocks your apps straight away. Your Ciúnas still does it for free."
   }
 
   // MARK: - Pieces
@@ -257,7 +284,7 @@ struct HomeView: View {
       "Your chosen apps are blocked. Press Tap Ciúnas to stop, then hold the top of your iPhone near your Ciúnas. If you set a break length in Settings, you can take a short break and blocking comes back by itself."
     guard state.emergencyAllowed else { return help }
     return help
-      + " For a real emergency, Emergency unblock stops it without your Ciúnas, \(EmergencyUnblocks.freePerMonth) times a month."
+      + " For a real emergency, Emergency unblock stops it without your Ciúnas, \(EmergencyUnblocks.freePerMonth) times a month for free. After that you can buy more."
   }
 
   private let breakHelp =

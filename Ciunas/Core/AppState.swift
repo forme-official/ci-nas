@@ -50,11 +50,19 @@ final class AppState: ObservableObject {
   @Published private(set) var breakEndsAt: Date? = nil
   @Published private(set) var screenTimeAllowed: Bool
   @Published private(set) var sessions: [BlockSession]
+  /// Free emergency unblocks left this month.
   @Published private(set) var emergencyLeft: Int
+  /// Bought ones not used yet. Used only after the free ones.
+  @Published private(set) var boughtLeft: Int
+  /// Price of one more, once the App Store has been asked.
+  @Published private(set) var unblockPrice: String?
+  /// True while waiting for the App Store.
+  @Published private(set) var shopBusy = false
   @Published var notice: Notice?
 
   private let reader = KeyReader()
   private let store = SessionStore()
+  private var purchaseListener: Task<Void, Never>?
 
   init() {
     selection = Self.loadSelection()
@@ -69,8 +77,12 @@ final class AppState: ObservableObject {
     screenTimeAllowed = AuthorizationCenter.shared.authorizationStatus == .approved
     sessions = store.sessions
     emergencyLeft = EmergencyUnblocks.remaining()
+    boughtLeft = BoughtUnblocks.remaining()
     readBlockState()
     syncSessionWithBlock()
+    Task { @MainActor [weak self] in
+      self?.purchaseListener = UnblockShop.listen { [weak self] in self?.refresh() }
+    }
   }
 
   // MARK: - What the screens show
@@ -114,6 +126,7 @@ final class AppState: ObservableObject {
     screenTimeAllowed = AuthorizationCenter.shared.authorizationStatus == .approved
     pairedTags = PairedTags.load()
     emergencyLeft = EmergencyUnblocks.remaining()
+    boughtLeft = BoughtUnblocks.remaining()
     syncSessionWithBlock()
   }
 
@@ -256,21 +269,62 @@ final class AppState: ObservableObject {
 
   // MARK: - Emergency unblock
 
-  /// Stops blocking without the key, using up one of this month's free unblocks.
+  /// Stops blocking without a Ciúnas. Uses a free unblock first, then a bought one.
   /// The screen asks "Are you sure?" before calling this.
   func emergencyUnblock() {
     guard isBlocking, emergencyAllowed else { return }
-    guard EmergencyUnblocks.useOne() else {
-      emergencyLeft = EmergencyUnblocks.remaining()
+    guard EmergencyUnblocks.useOne() || BoughtUnblocks.useOne() else {
+      refresh()
       notice = Notice(
         title: "No emergency unblocks left",
         text: "You get \(EmergencyUnblocks.freePerMonth) each month. They refill on \(EmergencyUnblocks.nextRefillText())."
       )
       return
     }
-    emergencyLeft = EmergencyUnblocks.remaining()
     BlockControl.stop()
     refresh()
+  }
+
+  /// Asks the App Store for the current price, just before offering to sell one.
+  @MainActor
+  func loadUnblockPrice() async {
+    guard !shopBusy else { return }
+    shopBusy = true
+    unblockPrice = await UnblockShop.price()
+    shopBusy = false
+  }
+
+  /// Buys one emergency unblock and uses it straight away.
+  /// If blocking ended in the meantime, it is kept for next time.
+  @MainActor
+  func buyUnblock() async {
+    guard isBlocking, emergencyAllowed, !shopBusy else { return }
+    shopBusy = true
+    let outcome = await UnblockShop.buyOne()
+    shopBusy = false
+    refresh()
+
+    switch outcome {
+    case .bought:
+      emergencyUnblock()
+    case .cancelled:
+      break
+    case .waiting:
+      notice = Notice(
+        title: "Waiting for approval",
+        text: "Your unblock will be added once the purchase is approved. Blocking is still on."
+      )
+    case .notSaved:
+      notice = Notice(
+        title: "Almost there",
+        text: "Your purchase went through but was not added yet. Close Ciúnas and open it again to get it."
+      )
+    case .failed:
+      notice = Notice(
+        title: "The purchase did not go through",
+        text: "Check your internet connection and try again. Blocking is still on."
+      )
+    }
   }
 
   // MARK: - Helpers

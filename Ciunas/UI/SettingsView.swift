@@ -106,7 +106,7 @@ struct SettingsView: View {
             title: "Emergency unblocks",
             detail: locked ? "Locked while blocking" : emergencyDetail,
             help:
-              "Stops blocking without your Ciúnas, \(EmergencyUnblocks.freePerMonth) times a month, for when it is lost or out of reach. We don't recommend turning this off. Without it, you can't unblock your apps if you lose your Ciúnas."
+              "Stops blocking without your Ciúnas, for when it is lost or out of reach. You get \(EmergencyUnblocks.freePerMonth) free each month, and can buy more if you run out. We don't recommend turning this off. Without it, you can't unblock your apps if you lose your Ciúnas."
           ) {
             Toggle("Emergency unblocks", isOn: emergencySwitch)
               .labelsHidden()
