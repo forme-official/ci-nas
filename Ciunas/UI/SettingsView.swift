@@ -8,6 +8,7 @@ struct SettingsView: View {
 
   @State private var showPicker = false
   @State private var showAbout = false
+  @State private var confirmEmergencyOff = false
 
   private var locked: Bool { state.isBlocking }
 
@@ -97,6 +98,29 @@ struct SettingsView: View {
               .tint(Theme.mint)
               .disabled(locked)
           }
+
+          divider
+
+          SettingsRow(
+            icon: "lifepreserver",
+            title: "Emergency unblocks",
+            detail: locked ? "Locked while blocking" : emergencyDetail,
+            help:
+              "Stops blocking without your Ciúnas, \(EmergencyUnblocks.freePerMonth) times a month, for when it is lost or out of reach. We don't recommend turning this off. Without it, you can't unblock your apps if you lose your Ciúnas."
+          ) {
+            Toggle("Emergency unblocks", isOn: emergencySwitch)
+              .labelsHidden()
+              .tint(Theme.mint)
+              .disabled(locked)
+          }
+          .alert("Turn off emergency unblocks?", isPresented: $confirmEmergencyOff) {
+            Button("Turn off anyway", role: .destructive) { state.emergencyAllowed = false }
+            Button("Keep on", role: .cancel) {}
+          } message: {
+            Text(
+              "This is not recommended. If your Ciúnas is lost, broken or out of reach while blocking is on, you won't be able to unblock your apps in Ciúnas. You can't turn this back on until blocking stops."
+            )
+          }
         }
         .cardStyle()
 
@@ -161,6 +185,26 @@ struct SettingsView: View {
 
   private var breakDetail: String {
     state.breakMinutes == 0 ? "Off" : "\(state.breakMinutes) minutes each"
+  }
+
+  private var emergencyDetail: String {
+    state.emergencyAllowed
+      ? "On. Turning this off is not recommended"
+      : "Off. Not recommended"
+  }
+
+  /// Turning it off asks first. Turning it back on doesn't.
+  private var emergencySwitch: Binding<Bool> {
+    Binding(
+      get: { state.emergencyAllowed },
+      set: { isOn in
+        if isOn {
+          state.emergencyAllowed = true
+        } else {
+          confirmEmergencyOff = true
+        }
+      }
+    )
   }
 
   private var pairedDetail: String {

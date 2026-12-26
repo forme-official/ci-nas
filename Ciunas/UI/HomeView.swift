@@ -169,10 +169,12 @@ struct HomeView: View {
               .buttonStyle(LinkButtonStyle())
             }
 
-            Button("Emergency unblock") {
-              confirmEmergency = true
+            if state.emergencyAllowed {
+              Button("Emergency unblock") {
+                confirmEmergency = true
+              }
+              .buttonStyle(LinkButtonStyle())
             }
-            .buttonStyle(LinkButtonStyle())
           }
         }
       }
@@ -250,8 +252,13 @@ struct HomeView: View {
   private let offHelp =
     "Tap your Ciúnas to start, or start from the phone if it is not nearby. Either way, only your Ciúnas stops it."
 
-  private let onHelp =
-    "Your chosen apps are blocked. Press Tap Ciúnas to stop, then hold the top of your iPhone near your Ciúnas. If you set a break length in Settings, you can take a short break and blocking comes back by itself. For a real emergency, Emergency unblock stops it without your Ciúnas, 3 times a month."
+  private var onHelp: String {
+    let help =
+      "Your chosen apps are blocked. Press Tap Ciúnas to stop, then hold the top of your iPhone near your Ciúnas. If you set a break length in Settings, you can take a short break and blocking comes back by itself."
+    guard state.emergencyAllowed else { return help }
+    return help
+      + " For a real emergency, Emergency unblock stops it without your Ciúnas, \(EmergencyUnblocks.freePerMonth) times a month."
+  }
 
   private let breakHelp =
     "Your apps are open for now. Blocking comes back by itself at the time shown, even if Ciúnas is closed. To end the block completely, tap your Ciúnas."

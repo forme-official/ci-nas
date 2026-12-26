@@ -17,6 +17,7 @@ final class AppState: ObservableObject {
     static let stopAppDeletion = "stopAppDeletion"
     static let timerMinutes = "timerMinutes"
     static let breakMinutes = "breakMinutes"
+    static let emergencyAllowed = "emergencyAllowed"
   }
 
   @Published var selection: FamilyActivitySelection {
@@ -35,6 +36,11 @@ final class AppState: ObservableObject {
   /// Set in Settings. 0 means breaks are off.
   @Published var breakMinutes: Int {
     didSet { UserDefaults.standard.set(breakMinutes, forKey: Keys.breakMinutes) }
+  }
+
+  /// Set in Settings, on by default. Off means only a Ciúnas (or the timer) stops blocking.
+  @Published var emergencyAllowed: Bool {
+    didSet { UserDefaults.standard.set(emergencyAllowed, forKey: Keys.emergencyAllowed) }
   }
 
   /// Every Ciúnas paired with this iPhone. Any of them starts and stops blocking.
@@ -56,6 +62,7 @@ final class AppState: ObservableObject {
     stopAppDeletion = UserDefaults.standard.object(forKey: Keys.stopAppDeletion) as? Bool ?? true
     timerMinutes = UserDefaults.standard.integer(forKey: Keys.timerMinutes)
     breakMinutes = UserDefaults.standard.integer(forKey: Keys.breakMinutes)
+    emergencyAllowed = UserDefaults.standard.object(forKey: Keys.emergencyAllowed) as? Bool ?? true
     pairedTags = PairedTags.load()
     BlockControl.reconcile()
     isBlocking = BlockControl.isBlocking()
@@ -252,7 +259,7 @@ final class AppState: ObservableObject {
   /// Stops blocking without the key, using up one of this month's free unblocks.
   /// The screen asks "Are you sure?" before calling this.
   func emergencyUnblock() {
-    guard isBlocking else { return }
+    guard isBlocking, emergencyAllowed else { return }
     guard EmergencyUnblocks.useOne() else {
       emergencyLeft = EmergencyUnblocks.remaining()
       notice = Notice(
