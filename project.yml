@@ -51,6 +51,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NFCReaderUsageDescription: Ciúnas reads your Ciúnas tag to start and stop blocking.
         UILaunchScreen: {}
+        # The two lettering styles on the back of a stamp (Ciunas/Resources/Fonts).
+        UIAppFonts:
+          - UncialAntiqua-Regular.ttf
+          - EBGaramond-Medium.ttf
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false

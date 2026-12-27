@@ -90,22 +90,32 @@ private struct StampBack: View {
   let stamp: PlacedStamp
   let about: StampCatalog.About?
 
+  /// Old Irish manuscript lettering.
+  private func heading(_ size: CGFloat, _ style: Font.TextStyle) -> Font {
+    .custom("UncialAntiqua-Regular", size: size, relativeTo: style)
+  }
+
+  /// A plain book face, so the line about the place stays easy to read.
+  private func book(_ size: CGFloat, _ style: Font.TextStyle) -> Font {
+    .custom("EBGaramond-Medium", size: size, relativeTo: style)
+  }
+
   var body: some View {
     VStack(spacing: 8) {
       Text(about?.place ?? "Ireland")
-        .font(.footnote.weight(.semibold))
+        .font(heading(14, .footnote))
         .foregroundStyle(Paper.green)
       Text(about?.title ?? "Stamp")
-        .font(.title3.weight(.bold))
+        .font(heading(21, .title3))
         .foregroundStyle(Paper.ink)
       if let about {
         Text(about.text)
-          .font(.subheadline)
+          .font(book(17, .subheadline))
           .foregroundStyle(Paper.ink.opacity(0.8))
       }
       Spacer(minLength: 4)
       Text("Stamped \(stamp.day.formatted(.dateTime.day().month(.wide)))")
-        .font(.caption)
+        .font(book(13, .caption))
         .foregroundStyle(Paper.ink.opacity(0.65))
     }
     .multilineTextAlignment(.center)
