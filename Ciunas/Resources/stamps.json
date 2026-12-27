@@ -1,5 +1,5 @@
 {
-  "_readme": "Stamp art for the Activity stamp card. Each name is an image in Assets.xcassets/Stamps (stamp-<name>). Each month is a county: its 10 stamps come first, in a shuffled order, then the 10 core ones, which fills the 20 slots with no repeats. To add a county, draw its stamps in design/stamps/draw_stamps.py, then set 'county' and 'stamps' here and describe each one in 'about' (shown on the back when it is tapped). Months with no county yet use two extra stamps so there are fewer repeats. 'color' tints the postmark.",
+  "_readme": "Stamp art for the Activity stamp card. Each name is an image in Assets.xcassets/Stamps (stamp-<name>). Each month is a county: its 10 stamps come first, in a shuffled order, then the 10 core ones, which fills the 20 slots with no repeats. To change a county, draw its stamps in design/stamps/draw_stamps.py, then set 'county' and 'stamps' here and describe each one in 'about' (shown on the back when it is tapped). 'color' tints the postmark.",
   "core": [
     "core-lighthouse",
     "core-sheep",
@@ -46,74 +46,164 @@
       "color": "#2D5A3D"
     },
     "3": {
+      "county": "Dublin",
+      "color": "#2D5A3D",
       "stamps": [
-        "core-benbulben",
-        "core-strandhill"
-      ],
-      "color": "#2D5A3D"
+        "dublin-hapenny-bridge",
+        "dublin-poolbeg",
+        "dublin-spire",
+        "dublin-phoenix-park",
+        "dublin-howth",
+        "dublin-custom-house",
+        "dublin-beckett-bridge",
+        "dublin-trinity",
+        "dublin-sandycove",
+        "dublin-georgian-doors"
+      ]
     },
     "4": {
+      "county": "Kerry",
+      "color": "#2D5A3D",
       "stamps": [
-        "core-benbulben",
-        "core-strandhill"
-      ],
-      "color": "#2D5A3D"
+        "kerry-skellig-michael",
+        "kerry-carrauntoohil",
+        "kerry-ross-castle",
+        "kerry-gallarus",
+        "kerry-great-blasket",
+        "kerry-torc-waterfall",
+        "kerry-dingle",
+        "kerry-staigue-fort",
+        "kerry-valentia",
+        "kerry-killorglin"
+      ]
     },
     "5": {
+      "county": "Donegal",
+      "color": "#2D5A3D",
       "stamps": [
-        "core-benbulben",
-        "core-strandhill"
-      ],
-      "color": "#2D5A3D"
+        "donegal-slieve-league",
+        "donegal-errigal",
+        "donegal-glenveagh",
+        "donegal-fanad",
+        "donegal-malin-head",
+        "donegal-grianan",
+        "donegal-tory-island",
+        "donegal-ardara",
+        "donegal-assaranca",
+        "donegal-doe-castle"
+      ]
     },
     "6": {
+      "county": "Galway",
+      "color": "#2D5A3D",
       "stamps": [
-        "core-benbulben",
-        "core-strandhill"
-      ],
-      "color": "#2D5A3D"
+        "galway-kylemore",
+        "galway-twelve-bens",
+        "galway-connemara",
+        "galway-dun-aonghasa",
+        "galway-hooker",
+        "galway-spanish-arch",
+        "galway-claddagh",
+        "galway-dunguaire",
+        "galway-salthill",
+        "galway-clarinbridge"
+      ]
     },
     "7": {
+      "county": "Clare",
+      "color": "#2D5A3D",
       "stamps": [
-        "core-benbulben",
-        "core-strandhill"
-      ],
-      "color": "#2D5A3D"
+        "clare-cliffs-of-moher",
+        "clare-poulnabrone",
+        "clare-bunratty",
+        "clare-loop-head",
+        "clare-doolin",
+        "clare-lahinch",
+        "clare-west-clare-railway",
+        "clare-craggaunowen",
+        "clare-killaloe",
+        "clare-burren"
+      ]
     },
     "8": {
+      "county": "Mayo",
+      "color": "#2D5A3D",
       "stamps": [
-        "core-benbulben",
-        "core-strandhill"
-      ],
-      "color": "#2D5A3D"
+        "mayo-croagh-patrick",
+        "mayo-keem-bay",
+        "mayo-downpatrick-head",
+        "mayo-ceide-fields",
+        "mayo-ashford",
+        "mayo-clare-island",
+        "mayo-blacksod",
+        "mayo-greenway",
+        "mayo-ballina",
+        "mayo-westport"
+      ]
     },
     "9": {
+      "county": "Kilkenny",
+      "color": "#2D5A3D",
       "stamps": [
-        "core-benbulben",
-        "core-strandhill"
-      ],
-      "color": "#2D5A3D"
+        "kilkenny-castle",
+        "kilkenny-st-canices",
+        "kilkenny-jerpoint",
+        "kilkenny-hurling",
+        "kilkenny-dunmore-cave",
+        "kilkenny-kells-priory",
+        "kilkenny-inistioge",
+        "kilkenny-graiguenamanagh",
+        "kilkenny-kytelers-inn",
+        "kilkenny-tholsel"
+      ]
     },
     "10": {
+      "county": "Meath",
+      "color": "#2D5A3D",
       "stamps": [
-        "core-benbulben",
-        "core-strandhill"
-      ],
-      "color": "#2D5A3D"
+        "meath-newgrange",
+        "meath-tara",
+        "meath-trim",
+        "meath-slane",
+        "meath-hill-of-ward",
+        "meath-kells",
+        "meath-loughcrew",
+        "meath-bective",
+        "meath-knowth",
+        "meath-laytown"
+      ]
     },
     "11": {
+      "county": "Antrim",
+      "color": "#2D5A3D",
       "stamps": [
-        "core-benbulben",
-        "core-strandhill"
-      ],
-      "color": "#2D5A3D"
+        "antrim-giants-causeway",
+        "antrim-carrick-a-rede",
+        "antrim-dunluce",
+        "antrim-dark-hedges",
+        "antrim-belfast-city-hall",
+        "antrim-carrickfergus",
+        "antrim-rathlin",
+        "antrim-glenariff",
+        "antrim-slemish",
+        "antrim-gobbins"
+      ]
     },
     "12": {
+      "county": "Waterford",
+      "color": "#2D5A3D",
       "stamps": [
-        "core-benbulben",
-        "core-strandhill"
-      ],
-      "color": "#2D5A3D"
+        "waterford-reginalds-tower",
+        "waterford-crystal",
+        "waterford-winterval",
+        "waterford-dunmore-east",
+        "waterford-tramore",
+        "waterford-ardmore",
+        "waterford-lismore",
+        "waterford-copper-coast",
+        "waterford-mahon-falls",
+        "waterford-kilmacthomas"
+      ]
     }
   },
   "about": {
@@ -216,6 +306,506 @@
       "title": "Baltimore Beacon",
       "place": "Co. Cork",
       "text": "The white marker on the cliff, known as Lot's Wife."
+    },
+    "dublin-hapenny-bridge": {
+      "title": "Ha'penny Bridge",
+      "place": "Co. Dublin",
+      "text": "Opened in 1816. People once paid a ha'penny to walk across it."
+    },
+    "dublin-poolbeg": {
+      "title": "Poolbeg Chimneys",
+      "place": "Co. Dublin",
+      "text": "The two striped chimneys you can spot from all around Dublin Bay."
+    },
+    "dublin-spire": {
+      "title": "The Spire",
+      "place": "Co. Dublin",
+      "text": "A steel needle about 120 metres tall in the middle of O'Connell Street."
+    },
+    "dublin-phoenix-park": {
+      "title": "Phoenix Park",
+      "place": "Co. Dublin",
+      "text": "Fallow deer have lived in the park since the 1600s."
+    },
+    "dublin-howth": {
+      "title": "Howth",
+      "place": "Co. Dublin",
+      "text": "The old lighthouse at the end of the harbour pier."
+    },
+    "dublin-custom-house": {
+      "title": "The Custom House",
+      "place": "Co. Dublin",
+      "text": "A grand domed building beside the Liffey, finished in 1791."
+    },
+    "dublin-beckett-bridge": {
+      "title": "Samuel Beckett Bridge",
+      "place": "Co. Dublin",
+      "text": "Shaped like a harp on its side. It swings open to let ships through."
+    },
+    "dublin-trinity": {
+      "title": "Trinity College",
+      "place": "Co. Dublin",
+      "text": "The Campanile. Students say if you walk under it when the bell rings, you'll fail your exams."
+    },
+    "dublin-sandycove": {
+      "title": "Sandycove",
+      "place": "Co. Dublin",
+      "text": "James Joyce set the opening of Ulysses in this Martello tower."
+    },
+    "dublin-georgian-doors": {
+      "title": "Georgian doors",
+      "place": "Co. Dublin",
+      "text": "The brightly painted front doors around Merrion Square."
+    },
+    "kerry-skellig-michael": {
+      "title": "Skellig Michael",
+      "place": "Co. Kerry",
+      "text": "Monks lived in stone beehive huts on this rock over 1,000 years ago."
+    },
+    "kerry-carrauntoohil": {
+      "title": "Carrauntoohil",
+      "place": "Co. Kerry",
+      "text": "Ireland's highest mountain, at just over 1,000 metres."
+    },
+    "kerry-ross-castle": {
+      "title": "Ross Castle",
+      "place": "Co. Kerry",
+      "text": "A tower house on the shore of Lough Leane in Killarney."
+    },
+    "kerry-gallarus": {
+      "title": "Gallarus Oratory",
+      "place": "Co. Kerry",
+      "text": "A little stone church shaped like an upturned boat."
+    },
+    "kerry-great-blasket": {
+      "title": "Great Blasket",
+      "place": "Co. Kerry",
+      "text": "The last people to live on the island left in 1953."
+    },
+    "kerry-torc-waterfall": {
+      "title": "Torc Waterfall",
+      "place": "Co. Kerry",
+      "text": "Tumbling through the woods in Killarney National Park."
+    },
+    "kerry-dingle": {
+      "title": "Dingle",
+      "place": "Co. Kerry",
+      "text": "Fungie the dolphin greeted boats in the harbour for 37 years."
+    },
+    "kerry-staigue-fort": {
+      "title": "Staigue Fort",
+      "place": "Co. Kerry",
+      "text": "A stone ring fort with walls up to 4 metres thick, built without mortar."
+    },
+    "kerry-valentia": {
+      "title": "Valentia Island",
+      "place": "Co. Kerry",
+      "text": "The first lasting telegraph cable across the Atlantic started here in 1866."
+    },
+    "kerry-killorglin": {
+      "title": "Killorglin",
+      "place": "Co. Kerry",
+      "text": "At Puck Fair every August, a wild goat is crowned king."
+    },
+    "donegal-slieve-league": {
+      "title": "Slieve League",
+      "place": "Co. Donegal",
+      "text": "Sea cliffs about 600 metres high, among the highest in Europe."
+    },
+    "donegal-errigal": {
+      "title": "Errigal",
+      "place": "Co. Donegal",
+      "text": "The highest mountain in Donegal, a steep cone of pale stone."
+    },
+    "donegal-glenveagh": {
+      "title": "Glenveagh Castle",
+      "place": "Co. Donegal",
+      "text": "A castle by a lake, in a national park full of red deer."
+    },
+    "donegal-fanad": {
+      "title": "Fanad Head",
+      "place": "Co. Donegal",
+      "text": "The lighthouse here was first lit in 1817."
+    },
+    "donegal-malin-head": {
+      "title": "Malin Head",
+      "place": "Co. Donegal",
+      "text": "The most northerly point of mainland Ireland."
+    },
+    "donegal-grianan": {
+      "title": "Grianán of Aileach",
+      "place": "Co. Donegal",
+      "text": "A hilltop stone fort looking over Lough Foyle and Lough Swilly."
+    },
+    "donegal-tory-island": {
+      "title": "Tory Island",
+      "place": "Co. Donegal",
+      "text": "By tradition, the islanders chose their own king."
+    },
+    "donegal-ardara": {
+      "title": "Ardara",
+      "place": "Co. Donegal",
+      "text": "A town known for hand-woven Donegal tweed."
+    },
+    "donegal-assaranca": {
+      "title": "Assaranca Waterfall",
+      "place": "Co. Donegal",
+      "text": "A waterfall right beside the road near Ardara."
+    },
+    "donegal-doe-castle": {
+      "title": "Doe Castle",
+      "place": "Co. Donegal",
+      "text": "The old home of the MacSweeneys, on Sheephaven Bay."
+    },
+    "galway-kylemore": {
+      "title": "Kylemore Abbey",
+      "place": "Co. Galway",
+      "text": "Built as a castle in the 1860s. Nuns have lived here since 1920."
+    },
+    "galway-twelve-bens": {
+      "title": "The Twelve Bens",
+      "place": "Co. Galway",
+      "text": "The mountains in the heart of Connemara."
+    },
+    "galway-connemara": {
+      "title": "Connemara pony",
+      "place": "Co. Galway",
+      "text": "A hardy pony from the bogs and hills of the west."
+    },
+    "galway-dun-aonghasa": {
+      "title": "Dún Aonghasa",
+      "place": "Co. Galway",
+      "text": "An ancient fort on the edge of a high cliff on Inis Mór."
+    },
+    "galway-hooker": {
+      "title": "Galway hooker",
+      "place": "Co. Galway",
+      "text": "A sailing boat with dark red sails, once used to carry turf across the bay."
+    },
+    "galway-spanish-arch": {
+      "title": "Spanish Arch",
+      "place": "Co. Galway",
+      "text": "Part of the old city walls, built in 1584."
+    },
+    "galway-claddagh": {
+      "title": "Claddagh ring",
+      "place": "Co. Galway",
+      "text": "Hands for friendship, a heart for love and a crown for loyalty."
+    },
+    "galway-dunguaire": {
+      "title": "Dunguaire Castle",
+      "place": "Co. Galway",
+      "text": "A tower house beside the bay at Kinvara."
+    },
+    "galway-salthill": {
+      "title": "Salthill",
+      "place": "Co. Galway",
+      "text": "People jump from the diving tower at Blackrock all year round."
+    },
+    "galway-clarinbridge": {
+      "title": "Clarinbridge",
+      "place": "Co. Galway",
+      "text": "A village famous for its oyster festival."
+    },
+    "clare-cliffs-of-moher": {
+      "title": "Cliffs of Moher",
+      "place": "Co. Clare",
+      "text": "They rise to over 200 metres. O'Brien's Tower stands near the highest point."
+    },
+    "clare-poulnabrone": {
+      "title": "Poulnabrone",
+      "place": "Co. Clare",
+      "text": "A stone tomb in the Burren, over 5,000 years old."
+    },
+    "clare-bunratty": {
+      "title": "Bunratty Castle",
+      "place": "Co. Clare",
+      "text": "Built in the 1400s, and still hosting medieval banquets."
+    },
+    "clare-loop-head": {
+      "title": "Loop Head",
+      "place": "Co. Clare",
+      "text": "ÉIRE was marked here in stones to guide pilots during the Second World War."
+    },
+    "clare-doolin": {
+      "title": "Doolin",
+      "place": "Co. Clare",
+      "text": "A small village known around the world for its trad music."
+    },
+    "clare-lahinch": {
+      "title": "Lahinch",
+      "place": "Co. Clare",
+      "text": "A long sandy beach that's full of surfers."
+    },
+    "clare-west-clare-railway": {
+      "title": "West Clare Railway",
+      "place": "Co. Clare",
+      "text": "Percy French made fun of its late trains in a famous song."
+    },
+    "clare-craggaunowen": {
+      "title": "Craggaunowen",
+      "place": "Co. Clare",
+      "text": "A rebuilt crannog, a home on a man-made island in a lake."
+    },
+    "clare-killaloe": {
+      "title": "Killaloe",
+      "place": "Co. Clare",
+      "text": "Brian Boru, High King of Ireland, lived here beside the Shannon."
+    },
+    "clare-burren": {
+      "title": "The Burren",
+      "place": "Co. Clare",
+      "text": "Rare wildflowers like the spring gentian grow between the slabs of rock."
+    },
+    "mayo-croagh-patrick": {
+      "title": "Croagh Patrick",
+      "place": "Co. Mayo",
+      "text": "Thousands climb it on Reek Sunday, the last Sunday in July."
+    },
+    "mayo-keem-bay": {
+      "title": "Keem Bay",
+      "place": "Co. Mayo",
+      "text": "A sheltered beach on Achill Island, sometimes visited by basking sharks."
+    },
+    "mayo-downpatrick-head": {
+      "title": "Downpatrick Head",
+      "place": "Co. Mayo",
+      "text": "The sea stack is called Dún Briste, the broken fort."
+    },
+    "mayo-ceide-fields": {
+      "title": "Céide Fields",
+      "place": "Co. Mayo",
+      "text": "Stone Age farm walls, hidden under the bog for thousands of years."
+    },
+    "mayo-ashford": {
+      "title": "Ashford Castle",
+      "place": "Co. Mayo",
+      "text": "A castle in Cong, on the shore of Lough Corrib."
+    },
+    "mayo-clare-island": {
+      "title": "Clare Island",
+      "place": "Co. Mayo",
+      "text": "A home of Grace O'Malley, the pirate queen."
+    },
+    "mayo-blacksod": {
+      "title": "Blacksod",
+      "place": "Co. Mayo",
+      "text": "A weather report from this lighthouse helped decide the date of D-Day."
+    },
+    "mayo-greenway": {
+      "title": "Great Western Greenway",
+      "place": "Co. Mayo",
+      "text": "An old railway line from Westport to Achill, now a cycle path."
+    },
+    "mayo-ballina": {
+      "title": "Ballina",
+      "place": "Co. Mayo",
+      "text": "The River Moy here is famous for its salmon."
+    },
+    "mayo-westport": {
+      "title": "Westport",
+      "place": "Co. Mayo",
+      "text": "A planned Georgian town with a clock tower at its centre."
+    },
+    "kilkenny-castle": {
+      "title": "Kilkenny Castle",
+      "place": "Co. Kilkenny",
+      "text": "It has stood over the River Nore for about 800 years."
+    },
+    "kilkenny-st-canices": {
+      "title": "St Canice's Cathedral",
+      "place": "Co. Kilkenny",
+      "text": "You can climb to the top of its round tower."
+    },
+    "kilkenny-jerpoint": {
+      "title": "Jerpoint Abbey",
+      "place": "Co. Kilkenny",
+      "text": "A ruined abbey known for the figures carved in its cloister."
+    },
+    "kilkenny-hurling": {
+      "title": "Hurling",
+      "place": "Co. Kilkenny",
+      "text": "The Cats have won more All-Ireland senior hurling titles than any other county."
+    },
+    "kilkenny-dunmore-cave": {
+      "title": "Dunmore Cave",
+      "place": "Co. Kilkenny",
+      "text": "Vikings are said to have attacked people sheltering here in 928."
+    },
+    "kilkenny-kells-priory": {
+      "title": "Kells Priory",
+      "place": "Co. Kilkenny",
+      "text": "A walled priory so like a fort that locals call it the Seven Castles."
+    },
+    "kilkenny-inistioge": {
+      "title": "Inistioge",
+      "place": "Co. Kilkenny",
+      "text": "A pretty village with a long stone bridge over the Nore."
+    },
+    "kilkenny-graiguenamanagh": {
+      "title": "Graiguenamanagh",
+      "place": "Co. Kilkenny",
+      "text": "Barges once carried goods along the River Barrow here."
+    },
+    "kilkenny-kytelers-inn": {
+      "title": "Kyteler's Inn",
+      "place": "Co. Kilkenny",
+      "text": "Named after Alice Kyteler, who was accused of witchcraft in 1324."
+    },
+    "kilkenny-tholsel": {
+      "title": "The Tholsel",
+      "place": "Co. Kilkenny",
+      "text": "The old town hall on High Street, built in 1761."
+    },
+    "meath-newgrange": {
+      "title": "Newgrange",
+      "place": "Co. Meath",
+      "text": "Older than the pyramids. At midwinter, the rising sun lights up the passage inside."
+    },
+    "meath-tara": {
+      "title": "Hill of Tara",
+      "place": "Co. Meath",
+      "text": "The seat of the High Kings, with the Stone of Destiny on top."
+    },
+    "meath-trim": {
+      "title": "Trim Castle",
+      "place": "Co. Meath",
+      "text": "The largest Norman castle in Ireland."
+    },
+    "meath-slane": {
+      "title": "Slane Castle",
+      "place": "Co. Meath",
+      "text": "Famous for its huge concerts on the banks of the Boyne."
+    },
+    "meath-hill-of-ward": {
+      "title": "Hill of Ward",
+      "place": "Co. Meath",
+      "text": "Great fires were lit here at Samhain, where Halloween comes from."
+    },
+    "meath-kells": {
+      "title": "Kells",
+      "place": "Co. Meath",
+      "text": "The Book of Kells was kept here for hundreds of years."
+    },
+    "meath-loughcrew": {
+      "title": "Loughcrew",
+      "place": "Co. Meath",
+      "text": "At the equinox, the rising sun lights up carvings inside the tomb."
+    },
+    "meath-bective": {
+      "title": "Bective Abbey",
+      "place": "Co. Meath",
+      "text": "A ruined abbey by the Boyne that was used in the film Braveheart."
+    },
+    "meath-knowth": {
+      "title": "Knowth",
+      "place": "Co. Meath",
+      "text": "Home to one of the biggest collections of Stone Age art in Europe."
+    },
+    "meath-laytown": {
+      "title": "Laytown",
+      "place": "Co. Meath",
+      "text": "Horses race along the beach here once a year."
+    },
+    "antrim-giants-causeway": {
+      "title": "Giant's Causeway",
+      "place": "Co. Antrim",
+      "text": "About 40,000 stone columns. Legend says Finn McCool built it."
+    },
+    "antrim-carrick-a-rede": {
+      "title": "Carrick-a-Rede",
+      "place": "Co. Antrim",
+      "text": "Fishermen first put up a rope bridge here to reach the salmon."
+    },
+    "antrim-dunluce": {
+      "title": "Dunluce Castle",
+      "place": "Co. Antrim",
+      "text": "Part of the kitchen is said to have fallen into the sea."
+    },
+    "antrim-dark-hedges": {
+      "title": "The Dark Hedges",
+      "place": "Co. Antrim",
+      "text": "A tunnel of beech trees planted in the 1700s."
+    },
+    "antrim-belfast-city-hall": {
+      "title": "Belfast City Hall",
+      "place": "Co. Antrim",
+      "text": "The great domed building in the centre of the city, opened in 1906."
+    },
+    "antrim-carrickfergus": {
+      "title": "Carrickfergus Castle",
+      "place": "Co. Antrim",
+      "text": "It has guarded Belfast Lough since the 1170s."
+    },
+    "antrim-rathlin": {
+      "title": "Rathlin Island",
+      "place": "Co. Antrim",
+      "text": "Puffins nest on its cliffs in early summer."
+    },
+    "antrim-glenariff": {
+      "title": "Glenariff",
+      "place": "Co. Antrim",
+      "text": "A glen full of waterfalls, one of the nine Glens of Antrim."
+    },
+    "antrim-slemish": {
+      "title": "Slemish",
+      "place": "Co. Antrim",
+      "text": "St Patrick is said to have herded animals here as a boy."
+    },
+    "antrim-gobbins": {
+      "title": "The Gobbins",
+      "place": "Co. Antrim",
+      "text": "A path along the cliffs with bridges over the sea, first opened in 1902."
+    },
+    "waterford-reginalds-tower": {
+      "title": "Reginald's Tower",
+      "place": "Co. Waterford",
+      "text": "A round stone tower in the city the Vikings founded."
+    },
+    "waterford-crystal": {
+      "title": "Waterford Crystal",
+      "place": "Co. Waterford",
+      "text": "The city has been known for cut glass since 1783."
+    },
+    "waterford-winterval": {
+      "title": "Winterval",
+      "place": "Co. Waterford",
+      "text": "The Christmas festival that fills the city with lights."
+    },
+    "waterford-dunmore-east": {
+      "title": "Dunmore East",
+      "place": "Co. Waterford",
+      "text": "A fishing village with thatched cottages above the harbour."
+    },
+    "waterford-tramore": {
+      "title": "Tramore",
+      "place": "Co. Waterford",
+      "text": "This Metal Man has a twin at Rosses Point in Sligo."
+    },
+    "waterford-ardmore": {
+      "title": "Ardmore",
+      "place": "Co. Waterford",
+      "text": "A tall round tower where St Declan founded a monastery."
+    },
+    "waterford-lismore": {
+      "title": "Lismore Castle",
+      "place": "Co. Waterford",
+      "text": "It looks out over the River Blackwater."
+    },
+    "waterford-copper-coast": {
+      "title": "Copper Coast",
+      "place": "Co. Waterford",
+      "text": "Old engine houses still stand from the copper mines of the 1800s."
+    },
+    "waterford-mahon-falls": {
+      "title": "Mahon Falls",
+      "place": "Co. Waterford",
+      "text": "A waterfall about 80 metres high in the Comeragh Mountains."
+    },
+    "waterford-kilmacthomas": {
+      "title": "Kilmacthomas",
+      "place": "Co. Waterford",
+      "text": "The Waterford Greenway crosses this old railway viaduct."
     },
     "core-lighthouse": {
       "title": "Lighthouse",
