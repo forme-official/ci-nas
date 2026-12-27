@@ -8,6 +8,7 @@ struct ActivityView: View {
   @EnvironmentObject private var stamps: StampBook
 
   @State private var showComplete = false
+  @State private var openStamp: PlacedStamp?
   @State private var justStamped = false
   @State private var stampThuds = 0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,7 +27,7 @@ struct ActivityView: View {
               HelpButton(
                 title: "Activity",
                 text:
-                  "Block for an hour in a day to earn that day's stamp. Fill 20 in a month to get money off at FORME. Worked out from your block times, which stay on this iPhone."
+                  "Block for an hour in a day to earn that day's stamp. Tap a stamp to turn it over and see what it is. Fill 20 in a month to get money off at FORME. Worked out from your block times, which stay on this iPhone."
               )
             }
             .frame(minHeight: 44)
@@ -44,10 +45,14 @@ struct ActivityView: View {
               blockedToday: stats.blockedToday,
               canStamp: stamps.canStamp(blockedToday: stats.blockedToday, now: now),
               onStamp: { stamp(blockedToday: stats.blockedToday, now: now) },
-              newestAnimated: justStamped
+              newestAnimated: justStamped,
+              county: stamps.catalog.county(month: card.month),
+              onTapStamp: { openStamp = $0 }
             )
-            .onTapGesture {
-              if card.isFull { showComplete = true }
+
+            if card.isFull {
+              Button("See your discount code") { showComplete = true }
+                .buttonStyle(PrimaryButtonStyle())
             }
 
             NavigationLink {
@@ -81,8 +86,12 @@ struct ActivityView: View {
             card: stamps.currentCard(now: now),
             accent: stamps.color(now: now),
             percent: stamps.catalog.reward.percent,
-            shopURL: URL(string: stamps.catalog.reward.shopURL)
+            shopURL: URL(string: stamps.catalog.reward.shopURL),
+            county: stamps.catalog.county(month: card.month)
           )
+        }
+        .sheet(item: $openStamp) { stamp in
+          StampFlipSheet(stamp: stamp, about: stamps.catalog.about[stamp.art])
         }
       }
       .toolbar(.hidden, for: .navigationBar)

@@ -92,7 +92,11 @@ final class StampBook: ObservableObject {
 
     var card = currentCard(now: now)
     let order = catalog.order(month: card.month)
-    let art = order.isEmpty ? "core-benbulben" : order[card.stamps.count % order.count]
+    // The next picture not on the card yet. Repeats only if the month runs out of pictures.
+    let placed = Set(card.stamps.map(\.art))
+    let art =
+      order.first { !placed.contains($0) }
+      ?? (order.isEmpty ? "core-benbulben" : order[card.stamps.count % order.count])
     card.stamps.append(
       PlacedStamp(
         day: Calendar.current.startOfDay(for: now),
@@ -143,9 +147,17 @@ final class StampBook: ObservableObject {
 /// The list of stamp pictures, read from stamps.json in the app.
 struct StampCatalog {
   struct Month: Decodable {
-    var theme: String
+    /// The county this month's stamps come from, or nil if it has none yet.
+    var county: String?
     var color: String
     var stamps: [String]
+  }
+
+  /// What a stamp shows, for its back.
+  struct About: Decodable {
+    var title: String
+    var place: String
+    var text: String
   }
 
   struct Reward: Decodable {
@@ -156,11 +168,13 @@ struct StampCatalog {
   private struct File: Decodable {
     var core: [String]
     var months: [String: Month]
+    var about: [String: About]
     var reward: Reward
   }
 
   var core: [String] = []
   var months: [Int: Month] = [:]
+  var about: [String: About] = [:]
   var reward = Reward(percent: 10, shopURL: "https://forme-official.com")
 
   static func load() -> StampCatalog {
@@ -171,6 +185,7 @@ struct StampCatalog {
 
     var catalog = StampCatalog()
     catalog.core = file.core
+    catalog.about = file.about
     catalog.reward = file.reward
     for (key, month) in file.months {
       if let number = Int(key) { catalog.months[number] = month }
@@ -193,7 +208,10 @@ struct StampCatalog {
     Color(hexString: months[month]?.color ?? "") ?? Color(hex: 0x2D5A3D)
   }
 
-  func theme(month: Int) -> String? { months[month]?.theme }
+  /// "Sligo" for "2027-01".
+  func county(month key: String) -> String? {
+    months[Int(key.split(separator: "-").last ?? "") ?? 0]?.county
+  }
 }
 
 /// The month's single-use discount codes, read from reward-codes.json.

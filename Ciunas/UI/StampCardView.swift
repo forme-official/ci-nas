@@ -166,11 +166,20 @@ struct StampCardView: View {
   /// nil when the card is only shown (past cards, share image).
   var onStamp: (() -> Void)?
   var newestAnimated = false
+  /// The county the month's stamps come from.
+  var county: String?
+  /// Tapping a placed stamp. nil when the card is only shown.
+  var onTapStamp: ((PlacedStamp) -> Void)?
+
+  private var title: String {
+    let month = StampBook.monthName(card.month)
+    return county.map { "\(month) in \($0)" } ?? "\(month) card"
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       HStack(alignment: .firstTextBaseline) {
-        Text("\(StampBook.monthName(card.month)) card")
+        Text(title)
           .font(.title2.weight(.bold))
           .foregroundStyle(Paper.ink)
         Spacer()
@@ -204,6 +213,9 @@ struct StampCardView: View {
   private func slot(_ index: Int) -> some View {
     if index < card.stamps.count {
       StampView(stamp: card.stamps[index], accent: accent)
+        .contentShape(Rectangle())
+        .onTapGesture { onTapStamp?(card.stamps[index]) }
+        .accessibilityAddTraits(onTapStamp == nil ? [] : .isButton)
         .transition(
           newestAnimated && index == card.stamps.count - 1 ? StampView.drop : .identity
         )
@@ -379,6 +391,7 @@ struct CardCompleteSheet: View {
   let accent: Color
   let percent: Int
   let shopURL: URL?
+  let county: String?
 
   @Environment(\.dismiss) private var dismiss
   @State private var copied = false
@@ -396,7 +409,8 @@ struct CardCompleteSheet: View {
             .foregroundStyle(Theme.secondary)
             .multilineTextAlignment(.center)
 
-          StampCardView(card: card, accent: accent, percent: percent, blockedToday: 0, canStamp: false)
+          StampCardView(card: card, accent: accent, percent: percent, blockedToday: 0, canStamp: false,
+            county: county)
 
           codeBox
 
@@ -469,7 +483,8 @@ struct CardCompleteSheet: View {
   /// A 1080×1920 picture of the finished card, for Instagram Stories.
   @MainActor
   private func renderShareImage() {
-    let renderer = ImageRenderer(content: ShareCardImage(card: card, accent: accent, percent: percent))
+    let renderer = ImageRenderer(content: ShareCardImage(
+        card: card, accent: accent, percent: percent, county: county))
     renderer.proposedSize = ProposedViewSize(width: 1080, height: 1920)
     renderer.scale = 1
     if let image = renderer.uiImage {
@@ -483,6 +498,7 @@ private struct ShareCardImage: View {
   let card: StampCard
   let accent: Color
   let percent: Int
+  let county: String?
 
   var body: some View {
     VStack(spacing: 48) {
@@ -491,7 +507,8 @@ private struct ShareCardImage: View {
         .multilineTextAlignment(.center)
         .foregroundStyle(Theme.text)
 
-      StampCardView(card: card, accent: accent, percent: percent, blockedToday: 0, canStamp: false)
+      StampCardView(card: card, accent: accent, percent: percent, blockedToday: 0, canStamp: false,
+        county: county)
         .frame(width: 900)
 
       HStack(spacing: 16) {

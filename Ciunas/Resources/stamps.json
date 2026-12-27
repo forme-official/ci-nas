@@ -1,7 +1,6 @@
 {
-  "_readme": "Stamp art for the Activity stamp card. Each name is an image in Assets.xcassets/Stamps (stamp-<name>). Each month uses its own 'stamps' first, in a shuffled order, then the core set. Add a month's 8 themed drawings by adding the images and listing them here; no code change is needed. 'color' tints the postmark and the reward badge.",
+  "_readme": "Stamp art for the Activity stamp card. Each name is an image in Assets.xcassets/Stamps (stamp-<name>). Each month is a county: its 10 stamps come first, in a shuffled order, then the 10 core ones, which fills the 20 slots with no repeats. To add a county, draw its stamps in design/stamps/draw_stamps.py, then set 'county' and 'stamps' here and describe each one in 'about' (shown on the back when it is tapped). Months with no county yet use two extra stamps so there are fewer repeats. 'color' tints the postmark.",
   "core": [
-    "core-benbulben",
     "core-lighthouse",
     "core-sheep",
     "core-round-tower",
@@ -11,69 +10,262 @@
     "core-cliffs",
     "core-night",
     "core-sunset",
-    "core-strandhill",
     "core-cottage"
   ],
   "months": {
     "1": {
-      "theme": "Fresh start",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill",
+        "sligo-knocknarea",
+        "sligo-rosses-point",
+        "sligo-mullaghmore",
+        "sligo-carrowmore",
+        "sligo-innisfree",
+        "sligo-lissadell",
+        "sligo-drumcliffe",
+        "sligo-abbey"
+      ],
+      "county": "Sligo",
+      "color": "#2D5A3D"
     },
     "2": {
-      "theme": "St Brigid",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "cork-fastnet",
+        "cork-cobh",
+        "cork-blarney",
+        "cork-shandon",
+        "cork-mizen",
+        "cork-gougane-barra",
+        "cork-dursey",
+        "cork-drombeg",
+        "cork-kinsale",
+        "cork-baltimore"
+      ],
+      "county": "Cork",
+      "color": "#2D5A3D"
     },
     "3": {
-      "theme": "St Patrick's",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill"
+      ],
+      "color": "#2D5A3D"
     },
     "4": {
-      "theme": "Spring",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill"
+      ],
+      "color": "#2D5A3D"
     },
     "5": {
-      "theme": "Bealtaine",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill"
+      ],
+      "color": "#2D5A3D"
     },
     "6": {
-      "theme": "Long days",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill"
+      ],
+      "color": "#2D5A3D"
     },
     "7": {
-      "theme": "Seaside",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill"
+      ],
+      "color": "#2D5A3D"
     },
     "8": {
-      "theme": "Harvest",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill"
+      ],
+      "color": "#2D5A3D"
     },
     "9": {
-      "theme": "Back to it",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill"
+      ],
+      "color": "#2D5A3D"
     },
     "10": {
-      "theme": "Samhain",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill"
+      ],
+      "color": "#2D5A3D"
     },
     "11": {
-      "theme": "Cosy",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill"
+      ],
+      "color": "#2D5A3D"
     },
     "12": {
-      "theme": "Christmas",
-      "color": "#2D5A3D",
-      "stamps": []
+      "stamps": [
+        "core-benbulben",
+        "core-strandhill"
+      ],
+      "color": "#2D5A3D"
+    }
+  },
+  "about": {
+    "core-benbulben": {
+      "title": "Benbulben",
+      "place": "Co. Sligo",
+      "text": "The flat-topped mountain north of Sligo town, carved by ice."
+    },
+    "core-strandhill": {
+      "title": "Strandhill",
+      "place": "Co. Sligo",
+      "text": "Surfers come from all over for its Atlantic waves."
+    },
+    "sligo-knocknarea": {
+      "title": "Knocknarea",
+      "place": "Co. Sligo",
+      "text": "A great stone cairn sits on top. Legend says Queen Maeve is buried there."
+    },
+    "sligo-rosses-point": {
+      "title": "Rosses Point",
+      "place": "Co. Sligo",
+      "text": "The Metal Man stands out in the channel, pointing ships to safe water."
+    },
+    "sligo-mullaghmore": {
+      "title": "Mullaghmore",
+      "place": "Co. Sligo",
+      "text": "Classiebawn Castle looks out over the Atlantic here."
+    },
+    "sligo-carrowmore": {
+      "title": "Carrowmore",
+      "place": "Co. Sligo",
+      "text": "One of Ireland's largest groups of Stone Age tombs."
+    },
+    "sligo-innisfree": {
+      "title": "Innisfree",
+      "place": "Co. Sligo",
+      "text": "The little island in Lough Gill from the poem by W.B. Yeats."
+    },
+    "sligo-lissadell": {
+      "title": "Lissadell House",
+      "place": "Co. Sligo",
+      "text": "The childhood home of Constance Markievicz."
+    },
+    "sligo-drumcliffe": {
+      "title": "Drumcliffe",
+      "place": "Co. Sligo",
+      "text": "W.B. Yeats is buried here, near a high cross and a round tower."
+    },
+    "sligo-abbey": {
+      "title": "Sligo Abbey",
+      "place": "Co. Sligo",
+      "text": "The ruins of a friary founded in the 1250s, in the middle of the town."
+    },
+    "cork-fastnet": {
+      "title": "Fastnet Rock",
+      "place": "Co. Cork",
+      "text": "The lighthouse on the most southerly point of Ireland."
+    },
+    "cork-cobh": {
+      "title": "Cobh",
+      "place": "Co. Cork",
+      "text": "St Colman's Cathedral stands over the harbour, the last stop of the Titanic."
+    },
+    "cork-blarney": {
+      "title": "Blarney Castle",
+      "place": "Co. Cork",
+      "text": "People climb to the top to kiss the stone for the gift of the gab."
+    },
+    "cork-shandon": {
+      "title": "Shandon Bells",
+      "place": "Co. Cork",
+      "text": "The tower of St Anne's in Cork city, with a golden salmon on top."
+    },
+    "cork-mizen": {
+      "title": "Mizen Head",
+      "place": "Co. Cork",
+      "text": "A footbridge crosses high above the sea to the old signal station."
+    },
+    "cork-gougane-barra": {
+      "title": "Gougane Barra",
+      "place": "Co. Cork",
+      "text": "A tiny chapel on a lake island, linked to St Finbarr."
+    },
+    "cork-dursey": {
+      "title": "Dursey Island",
+      "place": "Co. Cork",
+      "text": "You cross to the island by cable car, high above the sea."
+    },
+    "cork-drombeg": {
+      "title": "Drombeg",
+      "place": "Co. Cork",
+      "text": "A stone circle lined up with the midwinter sunset."
+    },
+    "cork-kinsale": {
+      "title": "Charles Fort, Kinsale",
+      "place": "Co. Cork",
+      "text": "A star-shaped fort from the 1600s that guarded the harbour."
+    },
+    "cork-baltimore": {
+      "title": "Baltimore Beacon",
+      "place": "Co. Cork",
+      "text": "The white marker on the cliff, known as Lot's Wife."
+    },
+    "core-lighthouse": {
+      "title": "Lighthouse",
+      "place": "Ireland",
+      "text": "Keeping boats off the rocks all around the coast."
+    },
+    "core-sheep": {
+      "title": "Sheep",
+      "place": "Ireland",
+      "text": "The usual traffic jam on a country road."
+    },
+    "core-round-tower": {
+      "title": "Round tower",
+      "place": "Ireland",
+      "text": "Tall stone towers built beside monasteries about 1,000 years ago."
+    },
+    "core-dolmen": {
+      "title": "Dolmen",
+      "place": "Ireland",
+      "text": "A Stone Age tomb: a huge flat stone resting on others."
+    },
+    "core-currach": {
+      "title": "Currach",
+      "place": "Ireland",
+      "text": "A light rowing boat used along the west coast for centuries."
+    },
+    "core-castle": {
+      "title": "Castle",
+      "place": "Ireland",
+      "text": "There are castles and tower houses in every part of Ireland."
+    },
+    "core-cliffs": {
+      "title": "Sea cliffs",
+      "place": "Ireland",
+      "text": "Where the land stops and the Atlantic starts."
+    },
+    "core-night": {
+      "title": "Night sky",
+      "place": "Ireland",
+      "text": "Far from the towns, the stars come out in their thousands."
+    },
+    "core-sunset": {
+      "title": "Sunset",
+      "place": "Ireland",
+      "text": "The sun going down over the sea in the west."
+    },
+    "core-cottage": {
+      "title": "Cottage",
+      "place": "Ireland",
+      "text": "A thatched cottage, whitewashed and warm inside."
     }
   },
   "reward": {
