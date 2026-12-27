@@ -8,7 +8,7 @@ struct SettingsView: View {
 
   @State private var showPicker = false
   @State private var showAbout = false
-  @State private var confirmEmergencyOff = false
+  @State private var confirmFreeOff = false
 
   private var locked: Bool { state.isBlocking }
 
@@ -103,22 +103,22 @@ struct SettingsView: View {
 
           SettingsRow(
             icon: "lifepreserver",
-            title: "Emergency unblocks",
-            detail: locked ? "Locked while blocking" : emergencyDetail,
+            title: "Free unblocks",
+            detail: locked ? "Locked while blocking" : freeDetail,
             help:
-              "Stops blocking without your Ciúnas, for when it is lost or out of reach. You get \(EmergencyUnblocks.freePerMonth) free each month, and can buy more if you run out. We don't recommend turning this off. Without it, you can't unblock your apps if you lose your Ciúnas."
+              "Emergency unblock stops blocking without your Ciúnas, and you get \(EmergencyUnblocks.freePerMonth) free each month. Turn this off and you have to buy each one instead. We don't recommend turning it off."
           ) {
-            Toggle("Emergency unblocks", isOn: emergencySwitch)
+            Toggle("Free unblocks", isOn: freeSwitch)
               .labelsHidden()
               .tint(Theme.mint)
               .disabled(locked)
           }
-          .alert("Turn off emergency unblocks?", isPresented: $confirmEmergencyOff) {
-            Button("Turn off anyway", role: .destructive) { state.emergencyAllowed = false }
+          .alert("Turn off free unblocks?", isPresented: $confirmFreeOff) {
+            Button("Turn off anyway", role: .destructive) { state.freeUnblocksOn = false }
             Button("Keep on", role: .cancel) {}
           } message: {
             Text(
-              "This is not recommended. If your Ciúnas is lost, broken or out of reach while blocking is on, you won't be able to unblock your apps in Ciúnas. You can't turn this back on until blocking stops."
+              "This is not recommended. If your Ciúnas is lost, broken or out of reach while blocking is on, you will have to buy an emergency unblock. You can't turn free ones back on until blocking stops."
             )
           }
         }
@@ -238,21 +238,21 @@ struct SettingsView: View {
     state.breakMinutes == 0 ? "Off" : "\(state.breakMinutes) minutes each"
   }
 
-  private var emergencyDetail: String {
-    state.emergencyAllowed
+  private var freeDetail: String {
+    state.freeUnblocksOn
       ? "On. Turning this off is not recommended"
-      : "Off. Not recommended"
+      : "Off. You can still buy one"
   }
 
   /// Turning it off asks first. Turning it back on doesn't.
-  private var emergencySwitch: Binding<Bool> {
+  private var freeSwitch: Binding<Bool> {
     Binding(
-      get: { state.emergencyAllowed },
+      get: { state.freeUnblocksOn },
       set: { isOn in
         if isOn {
-          state.emergencyAllowed = true
+          state.freeUnblocksOn = true
         } else {
-          confirmEmergencyOff = true
+          confirmFreeOff = true
         }
       }
     )

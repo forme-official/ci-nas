@@ -18,7 +18,7 @@ final class AppState: ObservableObject {
     static let stopAppDeletion = "stopAppDeletion"
     static let timerMinutes = "timerMinutes"
     static let breakMinutes = "breakMinutes"
-    static let emergencyAllowed = "emergencyAllowed"
+    static let freeUnblocksOn = "emergencyAllowed"
     static let remindersOn = "remindersOn"
     static let reminderMinutes = "reminderMinutes"
   }
@@ -44,9 +44,10 @@ final class AppState: ObservableObject {
     didSet { UserDefaults.standard.set(breakMinutes, forKey: Keys.breakMinutes) }
   }
 
-  /// Set in Settings, on by default. Off means only a Ciúnas (or the timer) stops blocking.
-  @Published var emergencyAllowed: Bool {
-    didSet { UserDefaults.standard.set(emergencyAllowed, forKey: Keys.emergencyAllowed) }
+  /// Set in Settings, on by default. Off means no free emergency unblocks:
+  /// one has to be bought.
+  @Published var freeUnblocksOn: Bool {
+    didSet { UserDefaults.standard.set(freeUnblocksOn, forKey: Keys.freeUnblocksOn) }
   }
 
   /// Off until switched on in setup or Settings.
@@ -92,7 +93,7 @@ final class AppState: ObservableObject {
     stopAppDeletion = UserDefaults.standard.object(forKey: Keys.stopAppDeletion) as? Bool ?? true
     timerMinutes = UserDefaults.standard.integer(forKey: Keys.timerMinutes)
     breakMinutes = UserDefaults.standard.integer(forKey: Keys.breakMinutes)
-    emergencyAllowed = UserDefaults.standard.object(forKey: Keys.emergencyAllowed) as? Bool ?? true
+    freeUnblocksOn = UserDefaults.standard.object(forKey: Keys.freeUnblocksOn) as? Bool ?? true
     remindersOn = UserDefaults.standard.bool(forKey: Keys.remindersOn)
     reminderMinutes =
       UserDefaults.standard.object(forKey: Keys.reminderMinutes) as? Int ?? Reminders.defaultMinutes
@@ -324,15 +325,20 @@ final class AppState: ObservableObject {
 
   // MARK: - Emergency unblock
 
+  /// Free ones that can be used now: none if they are switched off.
+  var freeLeft: Int { freeUnblocksOn ? emergencyLeft : 0 }
+
   /// Stops blocking without a Ciúnas. Uses a free unblock first, then a bought one.
   /// The screen asks "Are you sure?" before calling this.
   func emergencyUnblock() {
-    guard isBlocking, emergencyAllowed else { return }
-    guard EmergencyUnblocks.useOne() || BoughtUnblocks.useOne() else {
+    guard isBlocking else { return }
+    guard (freeUnblocksOn && EmergencyUnblocks.useOne()) || BoughtUnblocks.useOne() else {
       refresh()
       notice = Notice(
         title: "No emergency unblocks left",
-        text: "You get \(EmergencyUnblocks.freePerMonth) each month. They refill on \(EmergencyUnblocks.nextRefillText())."
+        text: freeUnblocksOn
+          ? "You get \(EmergencyUnblocks.freePerMonth) each month. They refill on \(EmergencyUnblocks.nextRefillText())."
+          : "Free unblocks are turned off in Settings."
       )
       return
     }
@@ -353,7 +359,7 @@ final class AppState: ObservableObject {
   /// If blocking ended in the meantime, it is kept for next time.
   @MainActor
   func buyUnblock() async {
-    guard isBlocking, emergencyAllowed, !shopBusy else { return }
+    guard isBlocking, !shopBusy else { return }
     shopBusy = true
     let outcome = await UnblockShop.buyOne()
     shopBusy = false

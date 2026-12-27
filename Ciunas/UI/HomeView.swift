@@ -169,13 +169,11 @@ struct HomeView: View {
               .buttonStyle(LinkButtonStyle())
             }
 
-            if state.emergencyAllowed {
-              Button(state.shopBusy ? "Please wait…" : "Emergency unblock") {
-                emergencyTapped()
-              }
-              .buttonStyle(LinkButtonStyle())
-              .disabled(state.shopBusy)
+            Button(state.shopBusy ? "Please wait…" : "Emergency unblock") {
+              emergencyTapped()
             }
+            .buttonStyle(LinkButtonStyle())
+            .disabled(state.shopBusy)
           }
         }
       }
@@ -211,7 +209,7 @@ struct HomeView: View {
     return date.formatted(date: .omitted, time: .shortened)
   }
 
-  private var hasUnblock: Bool { state.emergencyLeft > 0 || state.boughtLeft > 0 }
+  private var hasUnblock: Bool { state.freeLeft > 0 || state.boughtLeft > 0 }
 
   /// With none left, gets the price first so the popup can show it.
   private func emergencyTapped() {
@@ -232,16 +230,21 @@ struct HomeView: View {
 
   private var emergencyText: String {
     let refill = EmergencyUnblocks.nextRefillText()
-    if state.emergencyLeft > 1 {
-      return "You have \(state.emergencyLeft) free ones left this month. They refill on \(refill)."
+    if state.freeLeft > 1 {
+      return "You have \(state.freeLeft) free ones left this month. They refill on \(refill)."
     }
-    if state.emergencyLeft == 1 {
+    if state.freeLeft == 1 {
       return "This is your last free one this month. They refill on \(refill)."
     }
+    let why = state.freeUnblocksOn
+      ? "Your free ones are used up until \(refill)."
+      : "Free unblocks are turned off."
     if state.boughtLeft > 0 {
-      return "Your free ones are used up until \(refill). This uses one you bought. You have \(state.boughtLeft)."
+      return "\(why) This uses one you bought. You have \(state.boughtLeft)."
     }
-    let used = "You have used your \(EmergencyUnblocks.freePerMonth) free ones this month. They refill on \(refill)."
+    let used = state.freeUnblocksOn
+      ? "You have used your \(EmergencyUnblocks.freePerMonth) free ones this month. They refill on \(refill)."
+      : why
     guard let price = state.unblockPrice else {
       return used
         + " Buying more is not available right now. Check your internet connection and try again."
@@ -282,7 +285,10 @@ struct HomeView: View {
   private var onHelp: String {
     let help =
       "Your chosen apps are blocked. Press Tap Ciúnas to stop, then hold the top of your iPhone near your Ciúnas. If you set a break length in Settings, you can take a short break and blocking comes back by itself."
-    guard state.emergencyAllowed else { return help }
+    guard state.freeUnblocksOn else {
+      return help
+        + " For a real emergency, you can buy an Emergency unblock to stop it without your Ciúnas."
+    }
     return help
       + " For a real emergency, Emergency unblock stops it without your Ciúnas, \(EmergencyUnblocks.freePerMonth) times a month for free. After that you can buy more."
   }
