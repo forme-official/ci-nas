@@ -28,3 +28,11 @@ Paid emergency unblocks also need, in App Store Connect:
   The app shows whatever price is set there.
 
 Until both are done the app says buying is not available.
+
+## To do on the next build
+
+- **Build with Xcode 27 (iOS 27 SDK).** Apple refuses uploads made with
+  anything older from April 2027 (warning ITMS-90725, seen on build 16, which
+  used the iOS 26.2 SDK). In `.github/workflows/testflight.yml`, move to a
+  GitHub Mac that has Xcode 27 and raise the minimum version check to 27. Then
+  test on an iPhone, as a new SDK can change how screens look.
