@@ -1,7 +1,8 @@
 import FamilyControls
 import SwiftUI
 
-/// First-run setup, shown once: Welcome, then four one-setting pages.
+/// First-run setup, shown once: Welcome, then five one-setting pages.
+/// The last one, reminders, can be skipped.
 /// Each main button does the thing, then moves on.
 struct SetupView: View {
   @EnvironmentObject private var state: AppState
@@ -77,7 +78,7 @@ struct SetupView: View {
         text: "Hold your Ciúnas to the top of your iPhone. Once it is paired, only your Ciúnas switches your apps back on.",
         note: "Your iPhone shows a Ready to Scan message. Nothing needs switching on in Settings."
       )
-    default:
+    case 4:
       VStack(alignment: .leading, spacing: 20) {
         SetupPage(
           icon: "checkmark.shield",
@@ -88,7 +89,27 @@ struct SetupView: View {
         )
         deletionSwitch
       }
+    default:
+      VStack(alignment: .leading, spacing: 20) {
+        SetupPage(
+          icon: "bell",
+          step: 5,
+          title: "A gentle reminder",
+          text: "Ciúnas can ask \"Ciúnas?\" once you've spent this long in a day on the apps you chose.",
+          note: nil
+        )
+        reminderTimes
+      }
     }
+  }
+
+  private var reminderTimes: some View {
+    Picker("Remind me after", selection: $state.reminderMinutes) {
+      ForEach(Reminders.choices, id: \.self) { minutes in
+        Text(Reminders.label(minutes)).tag(minutes)
+      }
+    }
+    .pickerStyle(.segmented)
   }
 
   private var welcome: some View {
@@ -104,7 +125,7 @@ struct SetupView: View {
         .foregroundStyle(Theme.secondary)
 
       VStack(alignment: .leading, spacing: 14) {
-        ForEach(Array(["Allow Screen Time", "Choose apps to block", "Pair your Ciúnas", "Stop app deleting"].enumerated()), id: \.offset) { index, name in
+        ForEach(Array(["Allow Screen Time", "Choose apps to block", "Pair your Ciúnas", "Stop app deleting", "Reminders (optional)"].enumerated()), id: \.offset) { index, name in
           HStack(spacing: 14) {
             Text("\(index + 1)")
               .font(.subheadline.weight(.semibold))
@@ -156,6 +177,15 @@ struct SetupView: View {
         .padding(.vertical, -10)
       }
 
+      if page == 5 {
+        Button("Not now") {
+          state.turnOffReminders()
+          isDone = true
+        }
+        .buttonStyle(LinkButtonStyle())
+        .padding(.vertical, -10)
+      }
+
       Text(smallPrint)
         .font(.footnote)
         .foregroundStyle(Theme.secondary)
@@ -188,17 +218,19 @@ struct SetupView: View {
     case 1: return state.screenTimeAllowed ? "Next" : "Allow Screen Time"
     case 2: return "Choose apps"
     case 3: return pairLater ? "Continue" : "Pair Ciúnas"
-    default: return "Finish setup"
+    case 4: return "Next"
+    default: return "Turn on reminders"
     }
   }
 
   private var smallPrint: String {
     switch page {
     case 0: return "Nothing leaves your iPhone. No account. No tracking."
-    case 1: return "Ciúnas never asks for notifications, camera, location or contacts."
+    case 1: return "Ciúnas never asks for camera, location or contacts."
     case 2: return "Your choices stay on this iPhone."
     case 3: return "Keep your Ciúnas somewhere out of reach, so the apps stay out of reach too."
-    default: return "You can change this, your apps and your Ciúnas later in Settings."
+    case 4: return "You can change this, your apps and your Ciúnas later in Settings."
+    default: return "Your iPhone will ask to allow notifications. Change this any time in Settings."
     }
   }
 
@@ -224,8 +256,14 @@ struct SetupView: View {
       state.pairKey { paired in
         if paired { page = 4 }
       }
+    case 4:
+      page = 5
     default:
-      isDone = true
+      isWorking = true
+      state.turnOnReminders {
+        isWorking = false
+        isDone = true
+      }
     }
   }
 }
@@ -242,7 +280,7 @@ private struct SetupPage: View {
     VStack(alignment: .leading, spacing: 20) {
       IconTile(systemName: icon, size: 88)
 
-      Text("Step \(step) of 4")
+      Text("Step \(step) of 5")
         .font(.footnote.weight(.semibold))
         .textCase(.uppercase)
         .kerning(0.8)
@@ -273,19 +311,19 @@ private struct SetupPage: View {
   }
 }
 
-/// Four thin bars across the top; `filled` of them are mint.
+/// Five thin bars across the top; `filled` of them are mint.
 private struct ProgressBar: View {
   let filled: Int
 
   var body: some View {
     HStack(spacing: 6) {
-      ForEach(0..<4, id: \.self) { index in
+      ForEach(0..<5, id: \.self) { index in
         Capsule()
           .fill(index < filled ? Theme.mint : Theme.border)
           .frame(height: 4)
       }
     }
     .accessibilityElement()
-    .accessibilityLabel(filled == 0 ? "Four setup steps" : "Step \(filled) of 4")
+    .accessibilityLabel(filled == 0 ? "Five setup steps" : "Step \(filled) of 5")
   }
 }

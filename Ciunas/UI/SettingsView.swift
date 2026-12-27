@@ -124,6 +124,44 @@ struct SettingsView: View {
         }
         .cardStyle()
 
+        VStack(spacing: 0) {
+          SettingsRow(
+            icon: "bell",
+            title: "Reminders",
+            detail: state.remindersOn ? "On. Once a day" : "Off",
+            help:
+              "Sends one reminder a day when you've spent the set time on the apps you chose to block. Press and hold it to be reminded again later. Your iPhone does the counting, and Ciúnas never sees what you use."
+          ) {
+            Toggle("Reminders", isOn: reminderSwitch)
+              .labelsHidden()
+              .tint(Theme.mint)
+              .disabled(!state.screenTimeAllowed)
+          }
+
+          if state.remindersOn {
+            divider
+
+            SettingsRow(
+              icon: "clock",
+              title: "Remind me after",
+              detail: state.hasChosenApps
+                ? "\(Reminders.label(state.reminderMinutes)) a day" : "Choose apps first",
+              help: "How long you can spend on your chosen apps in a day before Ciúnas reminds you."
+            ) {
+              Menu {
+                Picker("Remind me after", selection: $state.reminderMinutes) {
+                  ForEach(Reminders.choices, id: \.self) { minutes in
+                    Text(Reminders.label(minutes)).tag(minutes)
+                  }
+                }
+              } label: {
+                Text("Change")
+              }
+            }
+          }
+        }
+        .cardStyle()
+
         Button {
           showAbout = true
         } label: {
@@ -178,6 +216,19 @@ struct SettingsView: View {
 
   private var divider: some View {
     Rectangle().fill(Theme.border).frame(height: 1)
+  }
+
+  private var reminderSwitch: Binding<Bool> {
+    Binding(
+      get: { state.remindersOn },
+      set: { isOn in
+        if isOn {
+          state.turnOnReminders()
+        } else {
+          state.turnOffReminders()
+        }
+      }
+    )
   }
 
   /// In minutes. 0 means off. 15 is the shortest iOS allows.

@@ -1,5 +1,6 @@
 import FamilyControls
 import SwiftUI
+import UserNotifications
 
 /// A short message shown to the user in a popup.
 struct Notice {
@@ -18,10 +19,15 @@ final class AppState: ObservableObject {
     static let timerMinutes = "timerMinutes"
     static let breakMinutes = "breakMinutes"
     static let emergencyAllowed = "emergencyAllowed"
+    static let remindersOn = "remindersOn"
+    static let reminderMinutes = "reminderMinutes"
   }
 
   @Published var selection: FamilyActivitySelection {
-    didSet { saveSelection() }
+    didSet {
+      saveSelection()
+      syncReminders()
+    }
   }
 
   @Published var stopAppDeletion: Bool {
@@ -41,6 +47,22 @@ final class AppState: ObservableObject {
   /// Set in Settings, on by default. Off means only a Ciúnas (or the timer) stops blocking.
   @Published var emergencyAllowed: Bool {
     didSet { UserDefaults.standard.set(emergencyAllowed, forKey: Keys.emergencyAllowed) }
+  }
+
+  /// Off until switched on in setup or Settings.
+  @Published private(set) var remindersOn: Bool {
+    didSet {
+      UserDefaults.standard.set(remindersOn, forKey: Keys.remindersOn)
+      syncReminders()
+    }
+  }
+
+  /// Time on the chosen apps before the reminder.
+  @Published var reminderMinutes: Int {
+    didSet {
+      UserDefaults.standard.set(reminderMinutes, forKey: Keys.reminderMinutes)
+      syncReminders()
+    }
   }
 
   /// Every Ciúnas paired with this iPhone. Any of them starts and stops blocking.
@@ -71,6 +93,9 @@ final class AppState: ObservableObject {
     timerMinutes = UserDefaults.standard.integer(forKey: Keys.timerMinutes)
     breakMinutes = UserDefaults.standard.integer(forKey: Keys.breakMinutes)
     emergencyAllowed = UserDefaults.standard.object(forKey: Keys.emergencyAllowed) as? Bool ?? true
+    remindersOn = UserDefaults.standard.bool(forKey: Keys.remindersOn)
+    reminderMinutes =
+      UserDefaults.standard.object(forKey: Keys.reminderMinutes) as? Int ?? Reminders.defaultMinutes
     pairedTags = PairedTags.load()
     BlockControl.reconcile()
     isBlocking = BlockControl.isBlocking()
@@ -80,6 +105,7 @@ final class AppState: ObservableObject {
     boughtLeft = BoughtUnblocks.remaining()
     readBlockState()
     syncSessionWithBlock()
+    syncReminders()
     Task { @MainActor [weak self] in
       self?.purchaseListener = UnblockShop.listen { [weak self] in self?.refresh() }
     }
@@ -128,6 +154,7 @@ final class AppState: ObservableObject {
     emergencyLeft = EmergencyUnblocks.remaining()
     boughtLeft = BoughtUnblocks.remaining()
     syncSessionWithBlock()
+    syncReminders()
   }
 
   // MARK: - Screen Time permission
@@ -151,6 +178,34 @@ final class AppState: ObservableObject {
         }
       }
     }
+  }
+
+  // MARK: - Reminders
+
+  /// Asks to send notifications, the only time Ciúnas does, then switches reminders on.
+  func turnOnReminders(then done: @escaping () -> Void = {}) {
+    Task { @MainActor in
+      let allowed =
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [
+          .alert, .sound,
+        ])) ?? false
+      remindersOn = allowed
+      if !allowed {
+        notice = Notice(
+          title: "Notifications are off",
+          text: "To get reminders, open your iPhone's Settings, then Notifications, then Ciúnas, and allow them. Then turn reminders on again."
+        )
+      }
+      done()
+    }
+  }
+
+  func turnOffReminders() {
+    remindersOn = false
+  }
+
+  private func syncReminders() {
+    Reminders.sync(minutes: remindersOn ? reminderMinutes : nil, selection: selection)
   }
 
   // MARK: - Key

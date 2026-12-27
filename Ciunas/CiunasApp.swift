@@ -1,7 +1,9 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct CiunasApp: App {
+  @UIApplicationDelegateAdaptor(ReminderButtons.self) private var reminderButtons
   @StateObject private var state = AppState()
   @StateObject private var stamps = StampBook()
   @AppStorage("walkthroughDone") private var setupDone = false
@@ -40,6 +42,39 @@ struct CiunasApp: App {
         }
       }
     }
+  }
+}
+
+/// Handles the buttons on a reminder. It has to be set up as the app starts,
+/// because a button can open Ciúnas in the background.
+final class ReminderButtons: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
+    Reminders.registerButtons()
+    return true
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if let minutes = Reminders.againMinutes(for: response.actionIdentifier) {
+      Reminders.remindAgain(after: minutes)
+    }
+    completionHandler()
+  }
+
+  /// Shows the reminder even if Ciúnas happens to be open.
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    completionHandler([.banner, .sound])
   }
 }
 

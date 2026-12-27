@@ -2,8 +2,7 @@
 # It does NOT retry when the build ran and failed because of the code:
 # those errors need fixing, and retrying would only waste build minutes.
 #
-# Plan: up to 2 retries on the normal (Intel) Mac, 5 minutes apart.
-# If there is still no free Mac, one last try on an Apple-chip Mac.
+# Plan: up to 2 retries, 5 minutes apart.
 # Runs on a cheap Linux machine. Sends nothing anywhere outside GitHub.
 
 name: Retry build if no Mac was free
@@ -23,7 +22,7 @@ concurrency:
 
 jobs:
   retry:
-    # Only for normal pushes, so the Intel try at the end can't start another round.
+    # Only for normal pushes.
     if: >-
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.event == 'push' &&
@@ -60,9 +59,3 @@ jobs:
             sleep 30
             gh run watch "$RUN_ID" -R "$REPO" --interval 60 > /dev/null || true
           done
-
-          conclusion=$(gh run view "$RUN_ID" -R "$REPO" --json conclusion --jq .conclusion)
-          if [ "$conclusion" != "success" ] && never_started; then
-            echo "Still no Mac. Last try on the other kind of Mac."
-            gh workflow run build-check.yml -R "$REPO" --ref "$BRANCH" -f runner=macos-latest
-          fi
