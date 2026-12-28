@@ -131,6 +131,8 @@ struct BreakdownView: View {
             StatTile(value: DurationText.text(stats.timeThisWeek), label: "Time blocked")
             StatTile(value: DurationText.text(stats.longestThisWeek), label: "Longest session")
           }
+          // All three as tall as the tallest.
+          .fixedSize(horizontal: false, vertical: true)
 
           FourWeekGrid(days: stats.days)
 
@@ -337,7 +339,7 @@ private struct StatTile: View {
         .fixedSize(horizontal: false, vertical: true)
     }
     .padding(14)
-    .frame(maxWidth: .infinity, alignment: .topLeading)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .cardStyle(radius: 18)
   }
 }
