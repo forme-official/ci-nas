@@ -63,7 +63,7 @@ struct ActivityView: View {
                   Text("Breakdown")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.text)
-                  Text("\(SpacedDuration.text(stats.timeThisWeek)) this week")
+                  Text("\(SpacedDuration.text(stats.timeLast7Days)) in the last 7 days")
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
                 }
@@ -126,10 +126,14 @@ struct BreakdownView: View {
 
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
+          Text("Last 7 days")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Theme.text)
+
           HStack(spacing: 10) {
-            StatTile(value: "\(stats.sessionsThisWeek)", label: "Sessions this week")
-            StatTile(value: DurationText.text(stats.timeThisWeek), label: "Time blocked")
-            StatTile(value: DurationText.text(stats.longestThisWeek), label: "Longest session")
+            StatTile(value: "\(stats.sessionsLast7Days)", label: "Sessions")
+            StatTile(value: DurationText.text(stats.timeLast7Days), label: "Time blocked")
+            StatTile(value: DurationText.text(stats.longestLast7Days), label: "Longest session")
           }
           // All three as tall as the tallest.
           .fixedSize(horizontal: false, vertical: true)
@@ -262,9 +266,10 @@ struct ActivityStats {
     let isFuture: Bool
   }
 
-  let sessionsThisWeek: Int
-  let timeThisWeek: TimeInterval
-  let longestThisWeek: TimeInterval
+  /// Today and the six days before it, so the numbers don't empty every Monday.
+  let sessionsLast7Days: Int
+  let timeLast7Days: TimeInterval
+  let longestLast7Days: TimeInterval
   /// Blocked since the 1st of this month.
   let timeThisMonth: TimeInterval
   /// Blocked since local midnight.
@@ -282,10 +287,12 @@ struct ActivityStats {
     let calendar = Self.calendar
     let weekStart = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
 
-    let thisWeek = sessions.filter { ($0.end ?? now) > weekStart }
-    sessionsThisWeek = thisWeek.count
-    timeThisWeek = thisWeek.reduce(0) { $0 + $1.overlap(from: weekStart, to: now, now: now) }
-    longestThisWeek = thisWeek.map { $0.length(now: now) }.max() ?? 0
+    let sevenDaysStart =
+      calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now)) ?? weekStart
+    let lastSeven = sessions.filter { ($0.end ?? now) > sevenDaysStart }
+    sessionsLast7Days = lastSeven.count
+    timeLast7Days = lastSeven.reduce(0) { $0 + $1.overlap(from: sevenDaysStart, to: now, now: now) }
+    longestLast7Days = lastSeven.map { $0.length(now: now) }.max() ?? 0
 
     let monthStart = calendar.dateInterval(of: .month, for: now)?.start ?? now
     timeThisMonth = sessions.reduce(0) { $0 + $1.overlap(from: monthStart, to: now, now: now) }
