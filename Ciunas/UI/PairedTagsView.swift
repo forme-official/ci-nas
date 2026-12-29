@@ -80,7 +80,7 @@ struct PairedTagsView: View {
 
   private func row(_ tag: PairedTag) -> some View {
     HStack(spacing: 14) {
-      IconTile(systemName: "key")
+      IconTile(systemName: IconTile.ciunas)
       Text(tag.name)
         .font(.body.weight(.semibold))
         .foregroundStyle(Theme.text)

@@ -99,7 +99,7 @@ struct HomeView: View {
         Button {
           state.startWithKey()
         } label: {
-          Label("Tap Ciúnas to start", systemImage: "key")
+          Label { Text("Tap Ciúnas to start") } icon: { CiunasMark(size: 24) }
         }
         .buttonStyle(PrimaryButtonStyle())
 
@@ -150,7 +150,7 @@ struct HomeView: View {
         Button {
           state.stopWithKey()
         } label: {
-          Label("Tap Ciúnas to stop", systemImage: "key")
+          Label { Text("Tap Ciúnas to stop") } icon: { CiunasMark(size: 24) }
         }
         .buttonStyle(OutlineButtonStyle())
 

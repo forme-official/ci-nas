@@ -141,6 +141,20 @@ struct RecommendedBadge: View {
   }
 }
 
+/// A drawing of the Ciúnas: the tile on its keyring, with the Benbulben layers.
+/// It takes the colour of the text around it.
+struct CiunasMark: View {
+  var size: CGFloat = 22
+
+  var body: some View {
+    Image(size >= 44 ? "ciunas-tile" : "ciunas-tile-small")
+      .resizable()
+      .scaledToFit()
+      .frame(width: size, height: size)
+      .accessibilityHidden(true)
+  }
+}
+
 /// Square icon on a tile, as used in Settings rows and the Home timers box.
 struct IconTile: View {
   let systemName: String
@@ -150,9 +164,21 @@ struct IconTile: View {
   private var isLarge: Bool { size >= 80 }
   private var radius: CGFloat { isLarge ? 28 : 12 }
 
+  /// Pass this as `systemName` to show the Ciúnas itself.
+  static let ciunas = "ciunas"
+
+  @ViewBuilder
+  private var glyph: some View {
+    if systemName == Self.ciunas {
+      CiunasMark(size: size * 0.6)
+    } else {
+      Image(systemName: systemName)
+        .font(.system(size: size * 0.45))
+    }
+  }
+
   var body: some View {
-    Image(systemName: systemName)
-      .font(.system(size: size * 0.45))
+    glyph
       .foregroundStyle(Theme.mint)
       .frame(width: size, height: size)
       .background(isLarge ? Theme.card : Theme.tile)

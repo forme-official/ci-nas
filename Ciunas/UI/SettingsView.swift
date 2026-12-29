@@ -46,7 +46,7 @@ struct SettingsView: View {
           divider
 
           SettingsRow(
-            icon: "key",
+            icon: IconTile.ciunas,
             title: "Your Ciúnas",
             detail: locked ? "Locked while blocking" : pairedDetail,
             help:

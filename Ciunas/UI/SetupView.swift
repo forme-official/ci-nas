@@ -64,7 +64,7 @@ struct SetupView: View {
       )
     case 3 where pairLater:
       SetupPage(
-        icon: "key",
+        icon: IconTile.ciunas,
         step: 3,
         title: "Pair it later",
         text: "When you have your Ciúnas, open Settings at the bottom right of the app. Next to Your Ciúnas, tap Pair.",
@@ -72,7 +72,7 @@ struct SetupView: View {
       )
     case 3:
       SetupPage(
-        icon: "key",
+        icon: IconTile.ciunas,
         step: 3,
         title: "Pair your Ciúnas",
         text: "Hold your Ciúnas to the top of your iPhone. Once it is paired, only your Ciúnas switches your apps back on.",
