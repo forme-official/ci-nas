@@ -10,23 +10,23 @@ import UIKit
 /// colours: it cannot unblock anything. The one button simply closes the app.
 class ShieldConfigurationExtension: ShieldConfigurationDataSource {
   override func configuration(shielding application: Application) -> ShieldConfiguration {
-    shield(for: application.localizedDisplayName)
+    shield()
   }
 
   override func configuration(
     shielding application: Application, in category: ActivityCategory
   ) -> ShieldConfiguration {
-    shield(for: application.localizedDisplayName)
+    shield()
   }
 
   override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration {
-    shield(for: webDomain.domain)
+    shield()
   }
 
   override func configuration(
     shielding webDomain: WebDomain, in category: ActivityCategory
   ) -> ShieldConfiguration {
-    shield(for: webDomain.domain)
+    shield()
   }
 
   // MARK: - The look
@@ -38,20 +38,16 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
   private let mint = UIColor(red: 0x8E / 255, green: 0xDD / 255, blue: 0xB0 / 255, alpha: 1)
   private let onMint = UIColor(red: 0x0B / 255, green: 0x1A / 255, blue: 0x12 / 255, alpha: 1)
 
-  private func shield(for name: String?) -> ShieldConfiguration {
-    let what = name.map { "\($0) is" } ?? "This app is"
-    let icon = UIImage(systemName: "lock")?
+  private func shield() -> ShieldConfiguration {
+    let icon = UIImage(named: "ciunas-tile")?
       .withTintColor(mint, renderingMode: .alwaysOriginal)
 
     return ShieldConfiguration(
       backgroundBlurStyle: .dark,
       backgroundColor: background,
       icon: icon,
-      title: ShieldConfiguration.Label(text: "A quiet moment", color: text),
-      subtitle: ShieldConfiguration.Label(
-        text: "\(what) blocked by Ciúnas. Only your Ciúnas switches it back on.",
-        color: secondary
-      ),
+      title: ShieldConfiguration.Label(text: ShieldMessages.next(), color: text),
+      subtitle: ShieldConfiguration.Label(text: "Tap your Ciúnas to unlock.", color: secondary),
       primaryButtonLabel: ShieldConfiguration.Label(text: "Close", color: onMint),
       primaryButtonBackgroundColor: mint
     )

@@ -16,6 +16,16 @@ struct BlockState: Codable {
   /// When the last block ended, so Activity records the right time
   /// even if the app was closed when a timer ran out.
   var lastEndedAt: Date?
+  /// When the current block began, which may be while Ciúnas was closed.
+  var startedAt: Date?
+  /// Set while a scheduled block is running, to the schedule's end time.
+  var scheduleEndsAt: Date?
+}
+
+/// A finished block, waiting for the app to add it to Activity.
+struct EndedBlock: Codable {
+  var start: Date
+  var end: Date
 }
 
 /// Starts, pauses and stops blocking, and finishes timers and breaks.
@@ -91,6 +101,29 @@ enum BlockControl {
     next.stopAppDeletion = stopAppDeletion
     next.endsAt = endsAt
     next.breakEndsAt = nil
+    next.startedAt = now
+    next.scheduleEndsAt = nil
+    state = next
+  }
+
+  /// Starts a block from the schedule. If one is already running it carries on,
+  /// and is not allowed to end before the schedule's end time.
+  static func startScheduled(
+    selection: FamilyActivitySelection, stopAppDeletion: Bool, until end: Date, now: Date = Date()
+  ) {
+    var next = state
+    if next.isOn, isBlocking(now: now) {
+      if let current = next.endsAt, current < end { next.endsAt = end }
+    } else {
+      blocker.start(selection: selection, stopAppDeletion: stopAppDeletion)
+      next.isOn = true
+      next.selection = selection
+      next.stopAppDeletion = stopAppDeletion
+      next.endsAt = end
+      next.breakEndsAt = nil
+      next.startedAt = now
+    }
+    next.scheduleEndsAt = end
     state = next
   }
 
@@ -100,9 +133,14 @@ enum BlockControl {
     blocker.stop()
 
     var next = state
+    if next.isOn, let started = next.startedAt, date > started {
+      remember(EndedBlock(start: started, end: date))
+    }
     next.isOn = false
     next.endsAt = nil
     next.breakEndsAt = nil
+    next.startedAt = nil
+    next.scheduleEndsAt = nil
     next.lastEndedAt = date
     state = next
   }
@@ -148,6 +186,27 @@ enum BlockControl {
     if !blocker.isBlocking {
       stop(at: now)
     }
+  }
+
+  // MARK: - Finished blocks
+
+  private static let endedKey = "endedBlocks"
+
+  private static var endedBlocks: [EndedBlock] {
+    shared.data(forKey: endedKey).flatMap { try? JSONDecoder().decode([EndedBlock].self, from: $0) }
+      ?? []
+  }
+
+  private static func remember(_ block: EndedBlock) {
+    let blocks = Array((endedBlocks + [block]).suffix(200))
+    shared.set(try? JSONEncoder().encode(blocks), forKey: endedKey)
+  }
+
+  /// Hands over the finished blocks, once.
+  static func takeEndedBlocks() -> [EndedBlock] {
+    let blocks = endedBlocks
+    shared.removeObject(forKey: endedKey)
+    return blocks
   }
 
   // MARK: - Helpers

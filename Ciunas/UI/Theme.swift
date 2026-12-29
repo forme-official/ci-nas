@@ -107,6 +107,9 @@ extension View {
 struct HelpButton: View {
   let title: String
   let text: String
+  /// A second button in the popup, such as "Watch again".
+  var extraTitle: String? = nil
+  var extra: () -> Void = {}
 
   @State private var isShown = false
 
@@ -121,6 +124,9 @@ struct HelpButton: View {
     }
     .accessibilityLabel("What is \(title)?")
     .alert(title, isPresented: $isShown) {
+      if let extraTitle {
+        Button(extraTitle, action: extra)
+      }
       Button("OK", role: .cancel) {}
     } message: {
       Text(text)

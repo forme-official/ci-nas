@@ -1,10 +1,17 @@
 import DeviceActivity
 import Foundation
 
-/// iOS wakes this when a timer or a break that Ciúnas set comes to an end,
+/// iOS wakes this when a schedule starts, and when a timer, a schedule or a break that Ciúnas set comes to an end,
 /// even if the app is closed. It ends the block, or brings blocking back.
 /// It also wakes it when a reminder's time on the chosen apps is reached.
 class CiunasMonitorExtension: DeviceActivityMonitor {
+  override func intervalDidStart(for activity: DeviceActivityName) {
+    super.intervalDidStart(for: activity)
+    if Schedule.isOurs(activity) {
+      Schedule.startIfDue()
+    }
+  }
+
   override func intervalDidEnd(for activity: DeviceActivityName) {
     super.intervalDidEnd(for: activity)
     BlockControl.reconcile(early: 60)

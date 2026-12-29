@@ -10,6 +10,9 @@ struct SettingsView: View {
   @State private var showAbout = false
   @State private var confirmFreeOff = false
 
+  @State private var scheduleSheet: ScheduleSheet.Step?
+  @AppStorage("scheduleVideoSeen") private var scheduleVideoSeen = false
+
   private var locked: Bool { state.isBlocking }
 
   var body: some View {
@@ -124,6 +127,8 @@ struct SettingsView: View {
         }
         .cardStyle()
 
+        scheduleCard
+
         VStack(spacing: 0) {
           SettingsRow(
             icon: "bell",
@@ -197,9 +202,70 @@ struct SettingsView: View {
     }
     .background(Theme.background.ignoresSafeArea())
     .familyActivityPicker(isPresented: $showPicker, selection: $state.selection)
+    .sheet(item: $scheduleSheet) { step in
+      ScheduleSheet(step: step, times: state.scheduleTimes)
+    }
     .sheet(isPresented: $showAbout) {
       AboutView()
     }
+  }
+
+  private var scheduleCard: some View {
+    VStack(spacing: 0) {
+      SettingsRow(
+        icon: "calendar",
+        title: "Schedule",
+        detail: scheduleDetail,
+        help:
+          "Schedule starts blocking for you at the times you choose, so you don't have to remember. It ends by itself at your end time, or sooner if you tap your Ciúnas.",
+        helpExtraTitle: "Watch again",
+        helpExtra: { scheduleSheet = .watch }
+      ) {
+        Toggle("Schedule", isOn: scheduleSwitch)
+          .labelsHidden()
+          .tint(Theme.mint)
+          .disabled(state.scheduleRunning)
+      }
+
+      if state.scheduleOn {
+        divider
+
+        SettingsRow(
+          icon: "clock",
+          title: "Times and days",
+          detail: state.scheduleRunning
+            ? "Locked while a schedule is running" : "When blocking starts and ends",
+          help: "Pick when blocking starts, when it ends, and on which days."
+        ) {
+          Button("Change") { scheduleSheet = .edit }
+            .disabled(state.scheduleRunning)
+        }
+      }
+    }
+    .cardStyle()
+  }
+
+  private var scheduleDetail: String {
+    guard state.scheduleOn else { return "Off" }
+    if !state.hasChosenApps { return "Choose apps first" }
+    return ScheduleText.summary(state.scheduleTimes)
+  }
+
+  private var scheduleSwitch: Binding<Bool> {
+    Binding(
+      get: { state.scheduleOn },
+      set: { isOn in
+        if !isOn {
+          state.turnOffSchedule()
+        } else if !state.hasPairedKey {
+          state.notice = Notice(title: "Schedule", text: "Pair your Ciúnas first.")
+        } else if let missing = state.missingStep {
+          state.notice = Notice(title: "Not ready yet", text: missing)
+        } else {
+          scheduleSheet = scheduleVideoSeen ? .edit : .intro
+        }
+      }
+    )
   }
 
   private var screenTimeRow: some View {
@@ -282,6 +348,8 @@ private struct SettingsRow<Control: View>: View {
   let detail: String
   var badge = false
   let help: String
+  var helpExtraTitle: String? = nil
+  var helpExtra: () -> Void = {}
   @ViewBuilder var control: () -> Control
 
   var body: some View {
@@ -293,7 +361,7 @@ private struct SettingsRow<Control: View>: View {
           Text(title)
             .font(.body.weight(.semibold))
             .foregroundStyle(Theme.text)
-          HelpButton(title: title, text: help)
+          HelpButton(title: title, text: help, extraTitle: helpExtraTitle, extra: helpExtra)
             .padding(.vertical, -10)
         }
         if badge {

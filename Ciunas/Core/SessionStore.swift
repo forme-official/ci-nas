@@ -62,6 +62,21 @@ final class SessionStore {
     if changed { save() }
   }
 
+  /// Adds blocks that finished while the app may have been closed,
+  /// such as scheduled ones.
+  func merge(_ ended: [EndedBlock]) {
+    guard !ended.isEmpty else { return }
+    for block in ended {
+      if let index = sessions.firstIndex(where: { abs($0.start.timeIntervalSince(block.start)) < 90 }) {
+        sessions[index].end = block.end
+      } else {
+        sessions.append(BlockSession(start: block.start, end: block.end))
+      }
+    }
+    sessions.sort { $0.start < $1.start }
+    save()
+  }
+
   private func save() {
     let cutoff = Date().addingTimeInterval(-Double(keepDays) * 86_400)
     sessions.removeAll { ($0.end ?? Date()) < cutoff }

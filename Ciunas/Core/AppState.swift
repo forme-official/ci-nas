@@ -21,17 +21,23 @@ final class AppState: ObservableObject {
     static let freeUnblocksOn = "emergencyAllowed"
     static let remindersOn = "remindersOn"
     static let reminderMinutes = "reminderMinutes"
+    static let scheduleOn = "scheduleOn"
+    static let scheduleTimes = "scheduleTimes"
   }
 
   @Published var selection: FamilyActivitySelection {
     didSet {
       saveSelection()
       syncReminders()
+      syncSchedule()
     }
   }
 
   @Published var stopAppDeletion: Bool {
-    didSet { UserDefaults.standard.set(stopAppDeletion, forKey: Keys.stopAppDeletion) }
+    didSet {
+      UserDefaults.standard.set(stopAppDeletion, forKey: Keys.stopAppDeletion)
+      syncSchedule()
+    }
   }
 
   /// Chosen on Home before starting. 0 means no timer: only the key stops it.
@@ -66,6 +72,12 @@ final class AppState: ObservableObject {
     }
   }
 
+  /// Off until switched on in Settings.
+  @Published private(set) var scheduleOn: Bool
+  @Published private(set) var scheduleTimes: Schedule.Times
+  /// True while a scheduled block runs: the schedule can't be changed then.
+  @Published private(set) var scheduleRunning = false
+
   /// Every Ciúnas paired with this iPhone. Any of them starts and stops blocking.
   @Published private(set) var pairedTags: [PairedTag]
   @Published private(set) var isBlocking: Bool
@@ -86,6 +98,7 @@ final class AppState: ObservableObject {
   private let reader = KeyReader()
   private let store = SessionStore()
   private var purchaseListener: Task<Void, Never>?
+  private var wakeUp: Task<Void, Never>?
 
   init() {
     selection = Self.loadSelection()
@@ -97,8 +110,12 @@ final class AppState: ObservableObject {
     remindersOn = UserDefaults.standard.bool(forKey: Keys.remindersOn)
     reminderMinutes =
       UserDefaults.standard.object(forKey: Keys.reminderMinutes) as? Int ?? Reminders.defaultMinutes
+    scheduleOn = UserDefaults.standard.bool(forKey: Keys.scheduleOn)
+    scheduleTimes =
+      UserDefaults.standard.data(forKey: Keys.scheduleTimes)
+      .flatMap { try? JSONDecoder().decode(Schedule.Times.self, from: $0) } ?? Schedule.Times()
     pairedTags = PairedTags.load()
-    BlockControl.reconcile()
+    Schedule.startIfDue()
     isBlocking = BlockControl.isBlocking()
     screenTimeAllowed = AuthorizationCenter.shared.authorizationStatus == .approved
     sessions = store.sessions
@@ -107,6 +124,7 @@ final class AppState: ObservableObject {
     readBlockState()
     syncSessionWithBlock()
     syncReminders()
+    syncSchedule()
     Task { @MainActor [weak self] in
       self?.purchaseListener = UnblockShop.listen { [weak self] in self?.refresh() }
     }
@@ -147,7 +165,7 @@ final class AppState: ObservableObject {
 
   /// Called whenever the app comes to the front.
   func refresh() {
-    BlockControl.reconcile()
+    Schedule.startIfDue()
     isBlocking = BlockControl.isBlocking()
     readBlockState()
     screenTimeAllowed = AuthorizationCenter.shared.authorizationStatus == .approved
@@ -156,6 +174,7 @@ final class AppState: ObservableObject {
     boughtLeft = BoughtUnblocks.remaining()
     syncSessionWithBlock()
     syncReminders()
+    syncSchedule()
   }
 
   // MARK: - Screen Time permission
@@ -209,6 +228,31 @@ final class AppState: ObservableObject {
     Reminders.sync(minutes: remindersOn ? reminderMinutes : nil, selection: selection)
   }
 
+  // MARK: - Schedule
+
+  func saveSchedule(_ times: Schedule.Times) {
+    guard !scheduleRunning, times.isValid else { return }
+    scheduleTimes = times
+    scheduleOn = true
+    UserDefaults.standard.set(true, forKey: Keys.scheduleOn)
+    UserDefaults.standard.set(try? JSONEncoder().encode(times), forKey: Keys.scheduleTimes)
+    syncSchedule()
+    readBlockState()
+  }
+
+  func turnOffSchedule() {
+    guard !scheduleRunning else { return }
+    scheduleOn = false
+    UserDefaults.standard.set(false, forKey: Keys.scheduleOn)
+    syncSchedule()
+  }
+
+  private func syncSchedule() {
+    Schedule.sync(
+      times: scheduleOn && hasPairedKey ? scheduleTimes : nil, selection: selection,
+      stopAppDeletion: stopAppDeletion)
+  }
+
   // MARK: - Key
 
   /// Pairs a Ciúnas and adds it to the list. Never while blocking.
@@ -251,6 +295,8 @@ final class AppState: ObservableObject {
   private func saveTags(_ tags: [PairedTag]) -> Bool {
     let saved = PairedTags.save(tags)
     pairedTags = PairedTags.load()
+    // With no Ciúnas left, nothing could stop a scheduled block early.
+    if pairedTags.isEmpty { turnOffSchedule() }
     if !saved {
       notice = Notice(title: "Could not save your Ciúnas", text: "Please try again.")
     }
@@ -393,8 +439,9 @@ final class AppState: ObservableObject {
   /// Keeps the Activity record in step with the real block.
   /// For example, if blocking was removed outside the app, the open session is closed.
   private func syncSessionWithBlock() {
+    store.merge(BlockControl.takeEndedBlocks())
     if isBlocking, store.open == nil {
-      store.begin()
+      store.begin(at: BlockControl.state.startedAt ?? Date())
     } else if !isBlocking, let open = store.open {
       // Use the real end time, for example when a timer ran out while the app was closed.
       let ended = BlockControl.state.lastEndedAt
@@ -414,11 +461,15 @@ final class AppState: ObservableObject {
     endsAt = isBlocking ? current.endsAt : nil
     breakEndsAt = isBlocking && BlockControl.isOnBreak() ? current.breakEndsAt : nil
 
-    let next = [endsAt, breakEndsAt].compactMap { $0 }.min()
-    if let next {
+    scheduleRunning = isBlocking && (current.scheduleEndsAt ?? .distantPast) > Date()
+
+    let nextStart = scheduleOn ? Schedule.nextStart(scheduleTimes, after: Date()) : nil
+    wakeUp?.cancel()
+    if let next = [endsAt, breakEndsAt, nextStart].compactMap({ $0 }).min() {
       let wait = max(1, next.timeIntervalSinceNow + 1)
-      DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-        self?.refresh()
+      wakeUp = Task { @MainActor [weak self] in
+        try? await Task.sleep(for: .seconds(wait))
+        if !Task.isCancelled { self?.refresh() }
       }
     }
   }
