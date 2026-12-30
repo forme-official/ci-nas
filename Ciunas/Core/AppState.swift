@@ -80,7 +80,15 @@ final class AppState: ObservableObject {
 
   /// Every Ciúnas paired with this iPhone. Any of them starts and stops blocking.
   @Published private(set) var pairedTags: [PairedTag]
-  @Published private(set) var isBlocking: Bool
+  @Published private(set) var isBlocking: Bool {
+    didSet { if !scanning { shownBlocking = isBlocking } }
+  }
+  /// What Home shows. It waits for Apple's scan sheet to close, so the change is seen.
+  @Published private(set) var shownBlocking = false
+  /// True while Apple's scan sheet is up.
+  @Published private(set) var scanning = false {
+    didSet { if !scanning { shownBlocking = isBlocking } }
+  }
   @Published private(set) var endsAt: Date? = nil
   @Published private(set) var breakEndsAt: Date? = nil
   @Published private(set) var screenTimeAllowed: Bool
@@ -125,6 +133,7 @@ final class AppState: ObservableObject {
     syncSessionWithBlock()
     syncReminders()
     syncSchedule()
+    shownBlocking = isBlocking
     Task { @MainActor [weak self] in
       self?.purchaseListener = UnblockShop.listen { [weak self] in self?.refresh() }
     }
@@ -259,6 +268,9 @@ final class AppState: ObservableObject {
   func pairKey(then done: @escaping (Bool) -> Void = { _ in }) {
     guard !isBlocking else { return }
 
+    // Reported once the sheet has closed, so the tick can be seen.
+    var result: Bool?
+    scanning = true
     reader.scan(
       prompt: "Hold the top of your iPhone near your Ciúnas.",
       onRead: { [weak self] id in
@@ -267,15 +279,19 @@ final class AppState: ObservableObject {
         if let known = self.pairedTags.first(where: { $0.id == id }) {
           self.notice = Notice(
             title: "Already paired", text: "This one is \(known.name). It is ready to use.")
-          done(true)
+          result = true
           return
         }
         let tag = PairedTag(id: id, name: PairedTags.nextName(for: self.pairedTags))
-        done(self.saveTags(self.pairedTags + [tag]))
+        result = self.saveTags(self.pairedTags + [tag])
       },
       onFail: { [weak self] message in
         self?.notice = Notice(title: "Ciúnas not read", text: message)
-        done(false)
+        result = false
+      },
+      onClose: { [weak self] in
+        self?.scanning = false
+        if let result { done(result) }
       }
     )
   }
@@ -480,13 +496,15 @@ final class AppState: ObservableObject {
       return
     }
 
+    scanning = true
     reader.scan(
       prompt: prompt,
       allowedIDs: Set(pairedTags.map(\.id)),
       onRead: { _ in action() },
       onFail: { [weak self] message in
         self?.notice = Notice(title: "Ciúnas not read", text: message)
-      }
+      },
+      onClose: { [weak self] in self?.scanning = false }
     )
   }
 

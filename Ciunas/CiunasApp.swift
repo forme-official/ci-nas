@@ -80,6 +80,10 @@ final class ReminderButtons: NSObject, UIApplicationDelegate, UNUserNotification
 
 /// Bottom tab bar: Home, Activity, Settings.
 struct MainTabs: View {
+  @EnvironmentObject private var state: AppState
+  /// Goes up each time blocking starts, to play the glow once.
+  @State private var starts = 0
+
   var body: some View {
     TabView {
       HomeView()
@@ -94,6 +98,29 @@ struct MainTabs: View {
         .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }
         .darkTabBar()
     }
+    .overlay { StartGlow(trigger: starts) }
+    .onChange(of: state.shownBlocking) { _, isOn in
+      if isOn { starts += 1 }
+    }
+  }
+}
+
+/// One soft mint glow round the screen edges, about 1.2 seconds. Never loops.
+private struct StartGlow: View {
+  let trigger: Int
+
+  var body: some View {
+    RoundedRectangle(cornerRadius: 50, style: .continuous)
+      .strokeBorder(Theme.mint, lineWidth: 16)
+      .blur(radius: 14)
+      .phaseAnimator([false, true], trigger: trigger) { glow, lit in
+        glow.opacity(lit ? 0.9 : 0)
+      } animation: { lit in
+        lit ? .easeIn(duration: 0.45) : .easeOut(duration: 0.75)
+      }
+      .ignoresSafeArea()
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 }
 

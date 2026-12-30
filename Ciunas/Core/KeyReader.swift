@@ -12,24 +12,34 @@ final class KeyReader: NSObject, NFCTagReaderSessionDelegate {
   private var allowedIDs: Set<String>?
   private var onRead: ((String) -> Void)?
   private var onFail: ((String) -> Void)?
+  private var onClose: (() -> Void)?
   private var finished = false
+
+  /// Roughly how long Apple's sheet stays up after a good read, so the screen
+  /// can wait for it before animating.
+  private static let sheetCloseAfterRead = 1.2
+  private static let sheetCloseOtherwise = 0.4
 
   /// Opens the iPhone's "Ready to Scan" sheet.
   /// - Parameter allowedIDs: if set, any other key is refused inside the scan sheet.
+  /// - Parameter onClose: called once the sheet has gone, however the scan ended.
   func scan(
     prompt: String,
     allowedIDs: Set<String>? = nil,
     onRead: @escaping (String) -> Void,
-    onFail: @escaping (String) -> Void
+    onFail: @escaping (String) -> Void,
+    onClose: @escaping () -> Void
   ) {
     guard NFCReaderSession.readingAvailable else {
       onFail("This iPhone cannot read your Ciúnas.")
+      onClose()
       return
     }
 
     self.allowedIDs = allowedIDs
     self.onRead = onRead
     self.onFail = onFail
+    self.onClose = onClose
     finished = false
 
     session = NFCTagReaderSession(
@@ -46,6 +56,11 @@ final class KeyReader: NSObject, NFCTagReaderSessionDelegate {
   func tagReaderSessionDidBecomeActive(_ session: NFCTagReaderSession) {}
 
   func tagReaderSession(_ session: NFCTagReaderSession, didInvalidateWithError error: Error) {
+    // Fires however the scan ended. The sheet is still sliding away at this point.
+    let close = onClose
+    let wait = finished ? Self.sheetCloseAfterRead : Self.sheetCloseOtherwise
+    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { close?() }
+
     // We already handled this scan (read, or refused inside the sheet).
     guard !finished else { return }
 

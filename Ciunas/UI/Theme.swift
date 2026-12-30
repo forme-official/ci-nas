@@ -225,7 +225,10 @@ struct LockCircle: View {
       Image(systemName: isOn ? "lock" : "lock.open")
         .font(.system(size: 46, weight: .regular))
         .foregroundStyle(isOn ? Theme.onMint : Theme.secondary)
+        // The shackle moves open or shut; a plain fade with Reduce Motion.
+        .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
     }
+    .animation(.easeInOut(duration: 0.4), value: isOn)
     .accessibilityHidden(true)
     .onAppear { updatePulse() }
     .onChange(of: pulses) { _, _ in updatePulse() }

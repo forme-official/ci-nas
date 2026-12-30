@@ -18,6 +18,13 @@ struct WonBackHeader: View {
   let monthTotal: TimeInterval
   let now: Date
 
+  /// The last number shown, so it can roll up from there next time.
+  @State private var shown = UserDefaults.standard.double(forKey: Self.shownKey)
+  @State private var isVisible = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private static let shownKey = "wonBackShown"
+
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       Text("Won back this month")
@@ -25,9 +32,10 @@ struct WonBackHeader: View {
         .foregroundStyle(Theme.secondary)
 
       HStack(alignment: .firstTextBaseline, spacing: 4) {
-        Text(Self.bigNumber(monthTotal))
+        Text(Self.bigNumber(shown))
           .font(.system(size: 96, weight: .bold, design: .rounded))
-        Text(Self.unit(monthTotal))
+          .contentTransition(reduceMotion ? .opacity : .numericText(value: shown))
+        Text(Self.unit(shown))
           .font(.system(size: 48, weight: .bold, design: .rounded))
       }
       .foregroundStyle(Theme.mint)
@@ -43,6 +51,18 @@ struct WonBackHeader: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+    .onAppear {
+      isVisible = true
+      // A moment later, so the old number is on screen first.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { rollUp() }
+    }
+    .onDisappear { isVisible = false }
+    .onChange(of: monthTotal) { _, _ in if isVisible { rollUp() } }
+  }
+
+  private func rollUp() {
+    withAnimation(.easeOut(duration: 0.5)) { shown = monthTotal }
+    UserDefaults.standard.set(monthTotal, forKey: Self.shownKey)
   }
 
   /// Hours, or minutes under 1 hour.

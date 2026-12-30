@@ -8,6 +8,10 @@ struct HomeView: View {
   @State private var confirmEmergency = false
   @State private var confirmPhoneStart = false
   @State private var lockTaps = 0
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  /// Follows the real block, but only once the scan sheet has closed.
+  private var blocking: Bool { state.shownBlocking }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -15,11 +19,13 @@ struct HomeView: View {
         .screenTitle()
         .frame(minHeight: 44)
 
-      if state.isBlocking {
-        blockingOn
-      } else {
-        blockingOff
+      // With Reduce Motion the whole screen cross-fades, so nothing moves.
+      ZStack {
+        content
+          .id(reduceMotion && blocking)
+          .transition(.opacity)
       }
+      .animation(.easeInOut(duration: 0.45), value: blocking)
     }
     .padding(.horizontal, 20)
     .padding(.top, 8)
@@ -27,7 +33,7 @@ struct HomeView: View {
     .background(Theme.background.ignoresSafeArea())
     // Light tap on the lock; success when blocking starts or stops.
     .sensoryFeedback(.impact(weight: .light), trigger: lockTaps)
-    .sensoryFeedback(.success, trigger: state.isBlocking)
+    .sensoryFeedback(.success, trigger: blocking)
     .sheet(isPresented: $confirmPhoneStart) {
       StartConfirmSheet(
         appsText: appsText,
@@ -48,17 +54,17 @@ struct HomeView: View {
   /// sit below, outside it, so the ? still opens its own popup.
   private var lockSection: some View {
     VStack(spacing: 16) {
-      LockCircle(isOn: state.isBlocking && !state.isOnBreak, pulses: !state.isBlocking)
-      Text(state.isBlocking ? "Tap your Ciúnas to stop" : "Tap to begin")
+      LockCircle(isOn: blocking && !state.isOnBreak, pulses: !blocking)
+      Text(blocking ? "Tap your Ciúnas to stop" : "Tap to begin")
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(state.isBlocking ? Theme.secondary : Theme.mint)
+        .foregroundStyle(blocking ? Theme.secondary : Theme.mint)
     }
     .frame(maxWidth: .infinity, minHeight: 240, maxHeight: 320)
     .contentShape(Rectangle())
     .onTapGesture { lockTapped() }
     .accessibilityElement(children: .ignore)
     .accessibilityAddTraits(.isButton)
-    .accessibilityLabel(state.isBlocking ? "Blocking is on. Tap your Ciúnas to stop" : "Start blocking")
+    .accessibilityLabel(blocking ? "Blocking is on. Tap your Ciúnas to stop" : "Start blocking")
   }
 
   /// Same as the main button: start with the Ciúnas, or open the scan to stop.
@@ -73,25 +79,57 @@ struct HomeView: View {
     }
   }
 
-  // MARK: - Off
+  // MARK: - The screen
 
-  private var blockingOff: some View {
+  /// One layout for on and off, so the lock and heading stay put and can animate.
+  private var content: some View {
     VStack(spacing: 0) {
       Spacer()
 
       VStack(spacing: 14) {
         lockSection
 
-        statusHeading("Blocking is off", help: offHelp)
+        if !blocking {
+          statusHeading("Blocking is off", help: offHelp)
+          detail(state.missingStep ?? "\(appsText) ready to block")
+        } else if state.isOnBreak {
+          statusHeading("On a break", help: breakHelp)
+          detail("Blocking comes back at \(timeText(state.breakEndsAt))")
+        } else {
+          statusHeading("Blocking is on", help: onHelp)
+          detail("\(appsText) are blocked")
+        }
 
-        Text(state.missingStep ?? "\(appsText) ready to block")
-          .font(.callout)
-          .foregroundStyle(Theme.secondary)
-          .multilineTextAlignment(.center)
+        if blocking {
+          TimelineView(.periodic(from: .now, by: 30)) { context in
+            HStack(spacing: 12) {
+              InfoTile(label: "Started", value: startedText)
+              InfoTile(label: "Blocked for", value: blockedForText(now: context.date))
+            }
+          }
+          .padding(.top, 8)
+        }
       }
 
       Spacer()
 
+      if blocking {
+        onControls
+      } else {
+        offControls
+      }
+    }
+  }
+
+  private func detail(_ text: String) -> some View {
+    Text(text)
+      .font(.callout)
+      .foregroundStyle(Theme.secondary)
+      .multilineTextAlignment(.center)
+  }
+
+  private var offControls: some View {
+    VStack(spacing: 0) {
       TimerChooser()
         .padding(.bottom, 16)
 
@@ -114,83 +152,51 @@ struct HomeView: View {
     }
   }
 
-  // MARK: - On
-
-  private var blockingOn: some View {
-    VStack(spacing: 0) {
-      Spacer()
-
-      VStack(spacing: 14) {
-        lockSection
-
-        if state.isOnBreak {
-          statusHeading("On a break", help: breakHelp)
-          Text("Blocking comes back at \(timeText(state.breakEndsAt))")
-            .font(.callout)
-            .foregroundStyle(Theme.secondary)
-        } else {
-          statusHeading("Blocking is on", help: onHelp)
-          Text("\(appsText) are blocked")
-            .font(.callout)
-            .foregroundStyle(Theme.secondary)
-        }
-
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-          HStack(spacing: 12) {
-            InfoTile(label: "Started", value: startedText)
-            InfoTile(label: "Blocked for", value: blockedForText(now: context.date))
-          }
-        }
-        .padding(.top, 8)
+  private var onControls: some View {
+    VStack(spacing: 12) {
+      Button {
+        state.stopWithKey()
+      } label: {
+        Label { Text("Tap Ciúnas to stop") } icon: { CiunasMark(size: 24) }
       }
+      .buttonStyle(OutlineButtonStyle())
 
-      Spacer()
+      Text(stopNote)
+        .font(.footnote)
+        .foregroundStyle(Theme.secondary)
+        .multilineTextAlignment(.center)
 
-      VStack(spacing: 12) {
-        Button {
-          state.stopWithKey()
-        } label: {
-          Label { Text("Tap Ciúnas to stop") } icon: { CiunasMark(size: 24) }
-        }
-        .buttonStyle(OutlineButtonStyle())
-
-        Text(stopNote)
-          .font(.footnote)
-          .foregroundStyle(Theme.secondary)
-          .multilineTextAlignment(.center)
-
-        // Not shown during a break: the apps are already open.
-        if !state.isOnBreak {
-          HStack(spacing: 8) {
-            if state.canTakeBreak {
-              Button("\(state.breakMinutes)-minute break") {
-                state.takeBreak()
-              }
-              .buttonStyle(LinkButtonStyle())
-            }
-
-            Button(state.shopBusy ? "Please wait…" : "Emergency unblock") {
-              emergencyTapped()
+      // Not shown during a break: the apps are already open.
+      if !state.isOnBreak {
+        HStack(spacing: 8) {
+          if state.canTakeBreak {
+            Button("\(state.breakMinutes)-minute break") {
+              state.takeBreak()
             }
             .buttonStyle(LinkButtonStyle())
-            .disabled(state.shopBusy)
           }
+
+          Button(state.shopBusy ? "Please wait…" : "Emergency unblock") {
+            emergencyTapped()
+          }
+          .buttonStyle(LinkButtonStyle())
+          .disabled(state.shopBusy)
         }
       }
-      .padding(.bottom, 12)
-      .alert(emergencyTitle, isPresented: $confirmEmergency) {
-        if hasUnblock {
-          Button("Unblock now", role: .destructive) { state.emergencyUnblock() }
-          Button("Keep blocking", role: .cancel) {}
-        } else if let price = state.unblockPrice {
-          Button("Buy 1 for \(price)") { Task { await state.buyUnblock() } }
-          Button("Keep blocking", role: .cancel) {}
-        } else {
-          Button("OK", role: .cancel) {}
-        }
-      } message: {
-        Text(emergencyText)
+    }
+    .padding(.bottom, 12)
+    .alert(emergencyTitle, isPresented: $confirmEmergency) {
+      if hasUnblock {
+        Button("Unblock now", role: .destructive) { state.emergencyUnblock() }
+        Button("Keep blocking", role: .cancel) {}
+      } else if let price = state.unblockPrice {
+        Button("Buy 1 for \(price)") { Task { await state.buyUnblock() } }
+        Button("Keep blocking", role: .cancel) {}
+      } else {
+        Button("OK", role: .cancel) {}
       }
+    } message: {
+      Text(emergencyText)
     }
   }
 
@@ -257,13 +263,25 @@ struct HomeView: View {
 
   private func statusHeading(_ text: String, help: String) -> some View {
     HStack(spacing: 2) {
-      Text(text)
-        .font(.system(size: 30, weight: .bold))
-        .foregroundStyle(Theme.text)
+      ZStack {
+        Text(text)
+          .font(.system(size: 30, weight: .bold))
+          .foregroundStyle(Theme.text)
+          .id(text)
+          .transition(headingTransition)
+      }
+      .animation(.easeInOut(duration: 0.4), value: text)
       HelpButton(title: text, text: help)
     }
     // Keep the heading centred; the ? sits to its right.
     .padding(.leading, 44)
+  }
+
+  private var headingTransition: AnyTransition {
+    guard !reduceMotion else { return .opacity }
+    return .asymmetric(
+      insertion: .offset(y: 10).combined(with: .opacity),
+      removal: .offset(y: -10).combined(with: .opacity))
   }
 
   private var appsText: String {

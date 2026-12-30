@@ -13,6 +13,7 @@ struct SetupView: View {
   @State private var isWorking = false
   /// Chose "Set up later" on the pairing page: shows where to pair it instead.
   @State private var pairLater = false
+  @State private var justPaired = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -76,7 +77,8 @@ struct SetupView: View {
         step: 3,
         title: "Pair your Ciúnas",
         text: "Hold your Ciúnas to the top of your iPhone. Once it is paired, only your Ciúnas switches your apps back on.",
-        note: "Your iPhone shows a Ready to Scan message. Nothing needs switching on in Settings."
+        note: "Your iPhone shows a Ready to Scan message. Nothing needs switching on in Settings.",
+        pairing: pairingPhase
       )
     case 4:
       VStack(alignment: .leading, spacing: 20) {
@@ -162,6 +164,11 @@ struct SetupView: View {
   }
 
   // MARK: - Button and small print
+
+  private var pairingPhase: PairingMark.Phase {
+    if justPaired { return .paired }
+    return state.scanning ? .reading : .idle
+  }
 
   private var footer: some View {
     VStack(spacing: 16) {
@@ -254,7 +261,15 @@ struct SetupView: View {
       page = 4
     case 3:
       state.pairKey { paired in
-        if paired { page = 4 }
+        guard paired else { return }
+        // Long enough to see the tick before moving on.
+        justPaired = true
+        isWorking = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+          page = 4
+          justPaired = false
+          isWorking = false
+        }
       }
     case 4:
       page = 5
@@ -275,10 +290,13 @@ private struct SetupPage: View {
   let title: String
   let text: String
   let note: String?
+  /// Only used on the pairing page.
+  var pairing = PairingMark.Phase.idle
 
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
       IconTile(systemName: icon, size: 88)
+        .overlay { PairingMark(phase: pairing) }
 
       Text("Step \(step) of 5")
         .font(.footnote.weight(.semibold))
@@ -325,5 +343,48 @@ private struct ProgressBar: View {
     }
     .accessibilityElement()
     .accessibilityLabel(filled == 0 ? "Five setup steps" : "Step \(filled) of 5")
+  }
+}
+
+/// Sits over the pairing page's icon: a circle turns while the Ciúnas is read,
+/// then closes and becomes a tick. With Reduce Motion the tick just fades in.
+private struct PairingMark: View {
+  enum Phase { case idle, reading, paired }
+  let phase: Phase
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var turning = false
+
+  var body: some View {
+    ZStack {
+      RoundedRectangle(cornerRadius: 28, style: .continuous)
+        .fill(Theme.card)
+        .overlay(
+          RoundedRectangle(cornerRadius: 28, style: .continuous)
+            .strokeBorder(Theme.border, lineWidth: 1))
+
+      Circle()
+        .trim(from: 0, to: phase == .paired || reduceMotion ? 1 : 0.7)
+        .stroke(Theme.mint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+        .rotationEffect(.degrees(turning ? 270 : -90))
+        .frame(width: 50, height: 50)
+
+      Image(systemName: "checkmark")
+        .font(.system(size: 24, weight: .bold))
+        .foregroundStyle(Theme.mint)
+        .opacity(phase == .paired ? 1 : 0)
+        .scaleEffect(phase == .paired || reduceMotion ? 1 : 0.4)
+        .animation(.easeOut(duration: 0.2).delay(reduceMotion ? 0 : 0.3), value: phase)
+    }
+    .opacity(phase == .idle ? 0 : 1)
+    .animation(.easeInOut(duration: 0.3), value: phase)
+    .onChange(of: phase) { _, new in
+      if new == .reading && !reduceMotion {
+        withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { turning = true }
+      } else {
+        withAnimation(.easeOut(duration: 0.3)) { turning = false }
+      }
+    }
+    .accessibilityHidden(true)
   }
 }
