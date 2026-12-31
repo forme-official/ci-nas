@@ -57,7 +57,7 @@ struct HomeView: View {
   private var lockSection: some View {
     VStack(spacing: 16) {
       LockCircle(isOn: blocking && !state.isOnBreak, pulses: !blocking)
-      Text(blocking ? "Tap your Ciúnas to stop" : "Tap to begin")
+      Text(blocking ? "Tap your Ciúnas to stop" : "Tap here to begin")
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(blocking ? Theme.secondary : Theme.mint)
     }
@@ -135,21 +135,17 @@ struct HomeView: View {
       TimerChooser()
         .padding(.bottom, 16)
 
+      // The lock above starts with the Ciúnas. This starts without it, so it asks first.
       VStack(spacing: 4) {
-        Button {
-          state.startWithKey()
-        } label: {
-          Label { Text("Tap Ciúnas to start") } icon: { CiunasMark(size: 24) }
-        }
-        .buttonStyle(PrimaryButtonStyle())
-
-        // Asks first: starting from the phone has no Ciúnas tap to confirm it.
-        Button("Start from phone instead") {
+        Button("Start from phone") {
           confirmPhoneStart = true
         }
-        .buttonStyle(LinkButtonStyle())
+        .buttonStyle(PrimaryButtonStyle())
+        .disabled(!state.canStart)
+
+        // Keeps everything above where it was.
+        Color.clear.frame(height: 48)
       }
-      .disabled(!state.canStart)
       .padding(.bottom, 12)
     }
   }
