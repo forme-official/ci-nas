@@ -9,7 +9,7 @@ on:
     inputs:
       runner:
         description: Which GitHub Mac to build on
-        default: xcode-27
+        default: macos-26
 
 # Only the newest push on each branch is built. Older waiting builds are cancelled.
 concurrency:
@@ -18,8 +18,8 @@ concurrency:
 
 jobs:
   build:
-    # The Mac with Xcode 27, the same one TestFlight builds use.
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    # The same Mac TestFlight builds use.
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     steps:
       - uses: actions/checkout@v4
 

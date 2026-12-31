@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   upload:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -70,7 +70,9 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate
 
-      # Apple only accepts uploads built with Xcode 27 or later from April 2027.
+      # Xcode 26 is accepted until April 2027, when Apple starts to require Xcode 27.
+      # Before then, go back to runs-on: xcode-27 (here and in build-check.yml)
+      # and raise the number below to 27. Xcode 27 Macs were too hard to get.
       # Picks the newest finished release on the Mac.
       - name: Use the newest Xcode
         run: |
@@ -85,8 +87,8 @@ jobs:
           ')
           major=${newest%%.*}
           major=${major:-0}
-          if [ -z "$newest" ] || [ "$major" -lt 27 ]; then
-            echo "::error::This Mac has no Xcode 27 or later (newest is ${newest:-none}). Apple won't accept the upload."
+          if [ -z "$newest" ] || [ "$major" -lt 26 ]; then
+            echo "::error::This Mac has no Xcode 26 or later (newest is ${newest:-none}). Apple won't accept the upload."
             exit 1
           fi
           sudo xcode-select -s "/Applications/Xcode_${newest}.app"
