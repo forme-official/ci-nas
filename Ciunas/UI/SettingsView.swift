@@ -243,6 +243,20 @@ struct SettingsView: View {
       }
     }
     .cardStyle()
+    // The whole box opens the times. The switch and ? still do their own job.
+    .contentShape(Rectangle())
+    .onTapGesture { scheduleTapped() }
+  }
+
+  private func scheduleTapped() {
+    if state.scheduleRunning {
+      state.notice = Notice(title: "Schedule", text: "Locked while a schedule is running.")
+    } else if state.scheduleOn {
+      scheduleSheet = .edit
+    } else {
+      // Off: the same as switching it on.
+      scheduleSwitch.wrappedValue = true
+    }
   }
 
   private var scheduleDetail: String {
