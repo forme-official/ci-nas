@@ -14,18 +14,20 @@ struct HomeView: View {
   private var blocking: Bool { state.shownBlocking }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Text("Ciúnas")
-        .screenTitle()
-        .frame(minHeight: 44)
+    ScrollsIfNeeded {
+      VStack(alignment: .leading, spacing: 0) {
+        Text("Ciúnas")
+          .screenTitle()
+          .frame(minHeight: 44)
 
-      // With Reduce Motion the whole screen cross-fades, so nothing moves.
-      ZStack {
-        content
-          .id(reduceMotion && blocking)
-          .transition(.opacity)
+        // With Reduce Motion the whole screen cross-fades, so nothing moves.
+        ZStack {
+          content
+            .id(reduceMotion && blocking)
+            .transition(.opacity)
+        }
+        .animation(.easeInOut(duration: 0.45), value: blocking)
       }
-      .animation(.easeInOut(duration: 0.45), value: blocking)
     }
     .padding(.horizontal, 20)
     .padding(.top, 8)

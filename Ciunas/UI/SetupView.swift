@@ -16,17 +16,19 @@ struct SetupView: View {
   @State private var justPaired = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      ProgressBar(filled: page)
-        .padding(.top, 24)
+    ScrollsIfNeeded {
+      VStack(alignment: .leading, spacing: 0) {
+        ProgressBar(filled: page)
+          .padding(.top, 24)
 
-      Spacer(minLength: 24)
+        Spacer(minLength: 24)
 
-      content
+        content
 
-      Spacer(minLength: 24)
+        Spacer(minLength: 24)
 
-      footer
+        footer
+      }
     }
     .padding(.horizontal, 24)
     .padding(.bottom, 24)

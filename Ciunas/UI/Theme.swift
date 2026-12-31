@@ -105,6 +105,19 @@ extension View {
 
 // MARK: - Building blocks
 
+/// A full-screen page that scrolls only when it can't fit, for example with
+/// large text or on a small iPhone. When it fits, it is laid out as it is.
+struct ScrollsIfNeeded<Content: View>: View {
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    ViewThatFits(in: .vertical) {
+      content
+      ScrollView { content }
+    }
+  }
+}
+
 extension View {
   /// Rounded dark card with a thin border.
   func cardStyle(radius: CGFloat = 24) -> some View {
