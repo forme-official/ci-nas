@@ -165,6 +165,8 @@ struct SetupView: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 14)
     .cardStyle(radius: 18)
+    .contentShape(Rectangle())
+    .onTapGesture { state.stopAppDeletion.toggle() }
   }
 
   // MARK: - Button and small print

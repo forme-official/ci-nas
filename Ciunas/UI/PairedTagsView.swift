@@ -102,6 +102,13 @@ struct PairedTagsView: View {
     }
     .padding(.horizontal, 18)
     .padding(.vertical, 12)
+    // Tapping the box renames it. Removing stays in the menu.
+    .contentShape(Rectangle())
+    .onTapGesture {
+      guard !locked else { return }
+      newName = tag.name
+      renaming = tag
+    }
   }
 
   private func isShown(_ tag: Binding<PairedTag?>) -> Binding<Bool> {

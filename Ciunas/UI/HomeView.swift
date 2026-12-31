@@ -321,6 +321,8 @@ struct HomeView: View {
 private struct TimerChooser: View {
   @EnvironmentObject private var state: AppState
 
+  @State private var choosing = false
+
   /// In minutes. 0 means no timer. All are at least 15 minutes, the shortest iOS allows.
   static let options = [0, 30, 60, 120, 240, 480]
 
@@ -363,6 +365,14 @@ private struct TimerChooser: View {
     .padding(.horizontal, 18)
     .padding(.vertical, 10)
     .cardStyle()
+    // The whole box can be tapped, not only "Change".
+    .contentShape(Rectangle())
+    .onTapGesture { choosing = true }
+    .confirmationDialog("Ends by itself", isPresented: $choosing, titleVisibility: .visible) {
+      ForEach(Self.options, id: \.self) { minutes in
+        Button(Self.label(minutes)) { state.timerMinutes = minutes }
+      }
+    }
   }
 
   static func label(_ minutes: Int) -> String {

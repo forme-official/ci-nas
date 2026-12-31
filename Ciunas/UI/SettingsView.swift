@@ -9,6 +9,9 @@ struct SettingsView: View {
   @State private var showPicker = false
   @State private var showAbout = false
   @State private var confirmFreeOff = false
+  @State private var showTags = false
+  @State private var chooseBreak = false
+  @State private var chooseReminder = false
 
   @State private var scheduleSheet: ScheduleSheet.Step?
   @AppStorage("scheduleVideoSeen") private var scheduleVideoSeen = false
@@ -40,7 +43,8 @@ struct SettingsView: View {
             title: "Apps to block",
             detail: locked ? "Locked while blocking" : appsDetail,
             help:
-              "Choose the apps you want out of reach. You can pick single apps or whole groups, such as Social. They are blocked only while blocking is on."
+              "Choose the apps you want out of reach. You can pick single apps or whole groups, such as Social. They are blocked only while blocking is on.",
+            onTap: { unlessLocked { if state.screenTimeAllowed { showPicker = true } } }
           ) {
             Button("Change") { showPicker = true }
               .disabled(locked || !state.screenTimeAllowed)
@@ -53,7 +57,12 @@ struct SettingsView: View {
             title: "Your Ciúnas",
             detail: locked ? "Locked while blocking" : pairedDetail,
             help:
-              "Your Ciúnas is the only thing that stops blocking. Pair it once. Then keep it somewhere out of reach, such as in the car. You can pair more than one, and any of them works."
+              "Your Ciúnas is the only thing that stops blocking. Pair it once. Then keep it somewhere out of reach, such as in the car. You can pair more than one, and any of them works.",
+            onTap: {
+              unlessLocked {
+                if state.hasPairedKey { showTags = true } else { state.pairKey() }
+              }
+            }
           ) {
             if state.hasPairedKey {
               NavigationLink("Manage") { PairedTagsView() }
@@ -72,7 +81,8 @@ struct SettingsView: View {
             title: "Breaks",
             detail: locked ? "Locked while blocking" : breakDetail,
             help:
-              "Lets you take a short break while blocking is on. Your apps open for the time set here, then blocking comes back by itself, even if Ciúnas is closed. Choose Off to have no breaks."
+              "Lets you take a short break while blocking is on. Your apps open for the time set here, then blocking comes back by itself, even if Ciúnas is closed. Choose Off to have no breaks.",
+            onTap: { unlessLocked { chooseBreak = true } }
           ) {
             Menu {
               Picker("Break length", selection: $state.breakMinutes) {
@@ -85,6 +95,11 @@ struct SettingsView: View {
             }
             .disabled(locked)
           }
+          .confirmationDialog("Break length", isPresented: $chooseBreak, titleVisibility: .visible) {
+            ForEach(Self.breakOptions, id: \.self) { minutes in
+              Button(minutes == 0 ? "Off" : "\(minutes) minutes") { state.breakMinutes = minutes }
+            }
+          }
 
           divider
 
@@ -94,7 +109,8 @@ struct SettingsView: View {
             detail: "No app can be deleted while blocking is on",
             badge: true,
             help:
-              "Without this, you could delete Ciúnas to get your apps back. With it on, your iPhone will not delete any app while blocking is on. Deleting works again as soon as blocking stops."
+              "Without this, you could delete Ciúnas to get your apps back. With it on, your iPhone will not delete any app while blocking is on. Deleting works again as soon as blocking stops.",
+            onTap: { unlessLocked { state.stopAppDeletion.toggle() } }
           ) {
             Toggle("Stop app deleting", isOn: $state.stopAppDeletion)
               .labelsHidden()
@@ -109,7 +125,8 @@ struct SettingsView: View {
             title: "Free unblocks",
             detail: locked ? "Locked while blocking" : freeDetail,
             help:
-              "Emergency unblock stops blocking without your Ciúnas, and you get \(EmergencyUnblocks.freePerMonth) free each month. Turn this off and you have to buy each one instead. We don't recommend turning it off."
+              "Emergency unblock stops blocking without your Ciúnas, and you get \(EmergencyUnblocks.freePerMonth) free each month. Turn this off and you have to buy each one instead. We don't recommend turning it off.",
+            onTap: { unlessLocked { freeSwitch.wrappedValue = !state.freeUnblocksOn } }
           ) {
             Toggle("Free unblocks", isOn: freeSwitch)
               .labelsHidden()
@@ -135,7 +152,10 @@ struct SettingsView: View {
             title: "Reminders",
             detail: state.remindersOn ? "On. Once a day" : "Off",
             help:
-              "Sends one reminder a day when you've spent the set time on the apps you chose to block. Press and hold it to be reminded again later. Your iPhone does the counting, and Ciúnas never sees what you use."
+              "Sends one reminder a day when you've spent the set time on the apps you chose to block. Press and hold it to be reminded again later. Your iPhone does the counting, and Ciúnas never sees what you use.",
+            onTap: {
+              if state.screenTimeAllowed { reminderSwitch.wrappedValue = !state.remindersOn }
+            }
           ) {
             Toggle("Reminders", isOn: reminderSwitch)
               .labelsHidden()
@@ -151,7 +171,8 @@ struct SettingsView: View {
               title: "Remind me after",
               detail: state.hasChosenApps
                 ? "\(Reminders.label(state.reminderMinutes)) a day" : "Choose apps first",
-              help: "How long you can spend on your chosen apps in a day before Ciúnas reminds you."
+              help: "How long you can spend on your chosen apps in a day before Ciúnas reminds you.",
+              onTap: { chooseReminder = true }
             ) {
               Menu {
                 Picker("Remind me after", selection: $state.reminderMinutes) {
@@ -161,6 +182,13 @@ struct SettingsView: View {
                 }
               } label: {
                 Text("Change")
+              }
+            }
+            .confirmationDialog(
+              "Remind me after", isPresented: $chooseReminder, titleVisibility: .visible
+            ) {
+              ForEach(Reminders.choices, id: \.self) { minutes in
+                Button(Reminders.label(minutes)) { state.reminderMinutes = minutes }
               }
             }
           }
@@ -202,6 +230,7 @@ struct SettingsView: View {
     }
     .background(Theme.background.ignoresSafeArea())
     .familyActivityPicker(isPresented: $showPicker, selection: $state.selection)
+    .navigationDestination(isPresented: $showTags) { PairedTagsView() }
     .sheet(item: $scheduleSheet) { step in
       ScheduleSheet(step: step, times: state.scheduleTimes)
     }
@@ -219,7 +248,8 @@ struct SettingsView: View {
         help:
           "Schedule starts blocking for you at the times you choose, so you don't have to remember. It ends by itself at your end time, or sooner if you tap your Ciúnas.",
         helpExtraTitle: "Watch again",
-        helpExtra: { scheduleSheet = .watch }
+        helpExtra: { scheduleSheet = .watch },
+        onTap: { scheduleTapped() }
       ) {
         Toggle("Schedule", isOn: scheduleSwitch)
           .labelsHidden()
@@ -235,7 +265,8 @@ struct SettingsView: View {
           title: "Times and days",
           detail: state.scheduleRunning
             ? "Locked while a schedule is running" : "When blocking starts and ends",
-          help: "Pick when blocking starts, when it ends, and on which days."
+          help: "Pick when blocking starts, when it ends, and on which days.",
+          onTap: { scheduleTapped() }
         ) {
           Button("Change") { scheduleSheet = .edit }
             .disabled(state.scheduleRunning)
@@ -243,9 +274,15 @@ struct SettingsView: View {
       }
     }
     .cardStyle()
-    // The whole box opens the times. The switch and ? still do their own job.
-    .contentShape(Rectangle())
-    .onTapGesture { scheduleTapped() }
+  }
+
+  /// A tap on a locked box says why nothing happens.
+  private func unlessLocked(_ action: () -> Void) {
+    if locked {
+      state.notice = Notice(title: "Settings", text: "Locked while blocking is on.")
+    } else {
+      action()
+    }
   }
 
   private func scheduleTapped() {
@@ -364,6 +401,8 @@ private struct SettingsRow<Control: View>: View {
   let help: String
   var helpExtraTitle: String? = nil
   var helpExtra: () -> Void = {}
+  /// Tapping anywhere else on the box. The control and ? still do their own job.
+  let onTap: () -> Void
   @ViewBuilder var control: () -> Control
 
   var body: some View {
@@ -396,5 +435,7 @@ private struct SettingsRow<Control: View>: View {
     }
     .padding(.horizontal, 18)
     .padding(.vertical, 12)
+    .contentShape(Rectangle())
+    .onTapGesture(perform: onTap)
   }
 }
