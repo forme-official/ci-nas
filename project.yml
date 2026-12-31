@@ -28,6 +28,7 @@ targets:
       # Built into the app, so iOS can find them.
       - target: CiunasShield
       - target: CiunasMonitor
+      - target: CiunasWidget
     scheme: {}
     settings:
       base:
@@ -133,5 +134,39 @@ targets:
       path: CiunasMonitor/CiunasMonitor.entitlements
       properties:
         com.apple.developer.family-controls: true
+        com.apple.security.application-groups:
+          - group.com.forme-official.ciunas
+
+  # The Home Screen widget: this month's stamp card.
+  CiunasWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - CiunasWidget
+      - Shared/WidgetData.swift
+      # For the stamp pictures.
+      - Ciunas/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.forme-official.ciunas.widget
+        TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        # Release is only built by the "Send to TestFlight" workflow, which
+        # makes these profiles for each run (.github/scripts/signing.py).
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: Apple Distribution
+          PROVISIONING_PROFILE_SPECIFIER: Ciunas CI Widget
+    info:
+      path: CiunasWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Ciúnas
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: CiunasWidget/CiunasWidget.entitlements
+      properties:
         com.apple.security.application-groups:
           - group.com.forme-official.ciunas

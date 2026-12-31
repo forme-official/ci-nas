@@ -39,6 +39,7 @@ PROFILES = {
     "com.forme-official.ciunas": "Ciunas CI App",
     "com.forme-official.ciunas.shield": "Ciunas CI Shield",
     "com.forme-official.ciunas.monitor": "Ciunas CI Monitor",
+    "com.forme-official.ciunas.widget": "Ciunas CI Widget",
 }
 
 TEMP = pathlib.Path(os.environ["RUNNER_TEMP"]) / "signing"

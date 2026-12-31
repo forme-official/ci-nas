@@ -1,5 +1,6 @@
 import DeviceActivity
 import Foundation
+import WidgetKit
 
 /// iOS wakes this when a schedule starts, and when a timer, a schedule or a break that Ciúnas set comes to an end,
 /// even if the app is closed. It ends the block, or brings blocking back.
@@ -9,12 +10,14 @@ class CiunasMonitorExtension: DeviceActivityMonitor {
     super.intervalDidStart(for: activity)
     if Schedule.isOurs(activity) {
       Schedule.startIfDue()
+      WidgetCenter.shared.reloadAllTimelines()
     }
   }
 
   override func intervalDidEnd(for activity: DeviceActivityName) {
     super.intervalDidEnd(for: activity)
     BlockControl.reconcile(early: 60)
+    WidgetCenter.shared.reloadAllTimelines()
   }
 
   override func eventDidReachThreshold(

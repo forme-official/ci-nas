@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 @main
 struct CiunasApp: App {
@@ -36,12 +37,35 @@ struct CiunasApp: App {
       } message: {
         Text(state.notice?.text ?? "")
       }
+      .onAppear { updateWidget() }
       .onChange(of: scenePhase) { _, phase in
         if phase == .active {
           state.refresh()
         }
+        updateWidget()
       }
+      .onChange(of: stamps.cards) { _, _ in updateWidget() }
+      .onChange(of: state.isBlocking) { _, _ in updateWidget() }
     }
+  }
+}
+
+extension CiunasApp {
+  /// Gives the Home Screen widget the latest stamps and block times.
+  private func updateWidget() {
+    var data = WidgetData()
+    let card = stamps.currentCard()
+    data.month = card.month
+    data.stamps = card.stamps.map { WidgetData.Stamp(art: $0.art, tilt: $0.tilt) }
+    data.stampedDay = card.stamps.last?.day
+    data.counties = stamps.catalog.months.compactMapValues(\.county)
+    let recent = Date().addingTimeInterval(-2 * 86_400)
+    data.finished = state.sessions.compactMap { session in
+      guard let end = session.end, end > recent else { return nil }
+      return WidgetData.Span(start: session.start, end: end)
+    }
+    data.save()
+    WidgetCenter.shared.reloadAllTimelines()
   }
 }
 
