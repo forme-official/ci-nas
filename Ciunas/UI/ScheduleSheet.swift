@@ -127,6 +127,7 @@ struct ScheduleSheet: View {
     }
     .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
     .accessibilityAddTraits(isOn ? .isSelected : [])
+    .sensoryFeedback(.selection, trigger: isOn)
   }
 
   /// Minutes after midnight, as the Date a time picker needs.

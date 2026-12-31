@@ -32,6 +32,8 @@ struct SetupView: View {
     .padding(.bottom, 24)
     .background(Theme.background.ignoresSafeArea())
     .familyActivityPicker(isPresented: $showPicker, selection: $state.selection)
+    // Felt as the pairing circle closes into a tick.
+    .sensoryFeedback(trigger: justPaired) { _, paired in paired ? .success : nil }
     .onChange(of: showPicker) { _, isOpen in
       // Move on once the picker closes with something chosen.
       if !isOpen, page == 2, state.hasChosenApps {

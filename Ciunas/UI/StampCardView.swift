@@ -331,6 +331,10 @@ private struct ReadySlot: View {
     .overlay(shape.strokeBorder(Paper.green, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
     .scaleEffect(pressing ? 0.92 : 1)
     .animation(.easeOut(duration: 0.2), value: pressing)
+    // A light tap as the hold starts; the heavy thud comes when the stamp lands.
+    .sensoryFeedback(trigger: pressing) { _, isPressing in
+      isPressing ? .impact(weight: .light) : nil
+    }
     .contentShape(Rectangle())
     .onLongPressGesture(minimumDuration: 0.6) {
       onStamp()

@@ -51,6 +51,7 @@ struct PrimaryButtonStyle: ButtonStyle {
       .foregroundStyle(Theme.onMint)
       .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
       .opacity(isEnabled ? 1 : 0.4)
+      .pressable(configuration.isPressed)
   }
 }
 
@@ -66,6 +67,7 @@ struct OutlineButtonStyle: ButtonStyle {
           .strokeBorder(Theme.mint, lineWidth: 1.5)
       )
       .opacity(configuration.isPressed ? 0.7 : 1)
+      .pressable(configuration.isPressed)
   }
 }
 
@@ -80,6 +82,24 @@ struct LinkButtonStyle: ButtonStyle {
       .frame(maxWidth: .infinity, minHeight: 48)
       .contentShape(Rectangle())
       .opacity(configuration.isPressed ? 0.6 : (isEnabled ? 1 : 0.4))
+  }
+}
+
+/// Main buttons give a little under the finger. Not with Reduce Motion on.
+private struct Pressable: ViewModifier {
+  let isPressed: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  func body(content: Content) -> some View {
+    content
+      .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
+      .animation(.easeOut(duration: 0.1), value: isPressed)
+  }
+}
+
+extension View {
+  fileprivate func pressable(_ isPressed: Bool) -> some View {
+    modifier(Pressable(isPressed: isPressed))
   }
 }
 
