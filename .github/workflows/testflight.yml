@@ -125,6 +125,7 @@ jobs:
               <key>com.forme-official.ciunas</key><string>Ciunas CI App</string>
               <key>com.forme-official.ciunas.shield</key><string>Ciunas CI Shield</string>
               <key>com.forme-official.ciunas.monitor</key><string>Ciunas CI Monitor</string>
+              <key>com.forme-official.ciunas.widget</key><string>Ciunas CI Widget</string>
             </dict>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict>
