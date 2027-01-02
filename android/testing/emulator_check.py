@@ -216,8 +216,26 @@ def blocking():
     listed = words()
     assert "Settings" not in listed and "Ciúnas" not in listed, f"should not be offered: {listed}"
     ok("Settings and Ciúnas are not in the list")
-    shell("input keyevent KEYCODE_BACK")
-    see("Choose apps")
+    tap("Camera")
+    tap("Done")
+    see("STEP 4 OF 6")
+    time.sleep(1)
+    shot("06a-pair")
+    tap("I don't have it yet, set up later")
+    time.sleep(1)
+    shot("06b-later")
+    tap("Continue")
+    see("STEP 5 OF 6")
+    time.sleep(1)
+    shot("06c-slow-deleting")
+    tap("Next")
+    see("STEP 6 OF 6")
+    tap("2 hours")
+    time.sleep(1)
+    shot("06d-reminder")
+    tap("Not now")
+    see("Pair your Ciúnas in Settings first.")
+    ok("setup can be finished without a Ciúnas or reminders")
 
     # 2. Start from the phone, with a paired Ciúnas put in place.
     saved()
@@ -622,7 +640,54 @@ def screens():
     ok("the Play Store version works too")
 
 
-{"blocking": blocking, "timing": timing, "screens": screens}[part]()
+def store():
+    """Clean pictures for the Play Store listing."""
+    shell("settings put global sysui_demo_allowed 1")
+    demo = "am broadcast -a com.android.systemui.demo -e command"
+    shell(f"{demo} enter; {demo} clock -e hhmm 1000; {demo} notifications -e visible false; "
+          f"{demo} battery -e level 100 -e plugged false; {demo} network -e wifi show -e level 4 -e mobile hide")
+    installed = shell("pm list packages")
+    apps = [target] + [a for a in ("com.google.android.youtube", "com.android.chrome", "com.google.android.apps.photos")
+                       if f"package:{a}\n" in installed]
+    day = 24 * 60 * MINUTE
+    blocks = [[now() - n * day - (70 + n * 37 % 160) * MINUTE, now() - n * day] for n in range(27, 0, -1) if n % 6]
+    today = phone_time().date()
+    stamps = json.load(open(pathlib.Path(__file__).parents[2] / "Ciunas/Resources/stamps.json"))
+    card = [{"day": f"{today:%Y-%m}-{i + 1:02d}", "art": a, "tilt": (i * 5 % 13) - 6, "postmark": i % 2 == 0}
+            for i, a in enumerate(stamps["months"][str(today.month)]["stamps"][:12])]
+    nice = dict(chosenApps=apps, sessions=json.dumps(blocks), breakMinutes=15, scheduleVideoSeen=True,
+                scheduleOn=True, stampCards=json.dumps([{"month": f"{today:%Y-%m}", "stamps": card}]))
+
+    def page(name):
+        time.sleep(2)
+        shot(f"store-{name}")
+
+    shell(f"appops set {APP} SCHEDULE_EXACT_ALARM allow")
+    saved(**nice)
+    see("Blocking is off")
+    page("home")
+    tap("Activity")
+    see("Won back this month")
+    page("activity")
+    scroll_to("Breakdown")
+    tap("Breakdown")
+    page("breakdown")
+    saved(**nice)
+    tap("Settings")
+    page("settings")
+    scroll_to("Times and days")
+    tap("Times and days")
+    page("schedule")
+    saved(**nice, blockStartedAt=now() - 95 * MINUTE)
+    see("Blocking is on")
+    page("blocking")
+    shell("input keyevent KEYCODE_HOME")
+    open_app(target)
+    wait_for("the blocked screen", blocked_screen, 10)
+    page("blocked")
+
+
+{"blocking": blocking, "timing": timing, "screens": screens, "store": store}[part]()
 crashes = shell("logcat -d -b crash")
 assert CODE not in crashes, crashes
 print("ALL PASSED")
