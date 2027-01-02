@@ -1,6 +1,9 @@
 """Checks real blocking on a virtual Android phone. Needs adb and a running emulator.
 
-Usage: python3 emulator_check.py app-debug.apk screenshots-folder app-release.apk
+Usage: python3 emulator_check.py app-debug.apk screenshots-folder app-release.apk part
+
+The parts are blocking, timing and screens. They don't depend on each other, so
+they run side by side.
 
 It can't check NFC, as virtual phones have none. A paired Ciúnas is put in place
 by hand instead, and blocking is stopped with an emergency unblock. To check
@@ -19,6 +22,7 @@ import time
 APP = "com.formeofficial.ciunas.test"
 CODE = "com.formeofficial.ciunas"
 apk, shots, release = sys.argv[1], pathlib.Path(sys.argv[2]), sys.argv[3]
+part = sys.argv[4]
 shots.mkdir(parents=True, exist_ok=True)
 
 
@@ -174,430 +178,445 @@ other = next(a for a in apps if a != target and ("calendar" in a or "messaging" 
 print("Time on the phone", phone_time())
 print("Blocks", target, "and leaves", other)
 
-# 1. Setup, as a new user sees it.
-open_app(APP)
-see("Welcome to Ciúnas")
-shot("01-welcome")
-tap("Get started")
-see("Allow usage access")
-shot("02-usage-access")
-tap("Allow usage access")
-wait_for("Android's usage access page", lambda: any("usage" in w.lower() for w in words()) and "settings" in in_front().lower())
-time.sleep(2)
-shot("03-android-usage-access")
-shell(f"appops set {APP} GET_USAGE_STATS allow")
-open_app(APP)
-see("Allow display over apps")
-ok("setup moves on after usage access")
-shot("04-cover-apps")
-shell(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
-shell("input keyevent KEYCODE_HOME")
-open_app(APP)
-see("Choose apps to block")
-ok("setup moves on after display over apps")
-shot("05-choose-apps")
-tap("Choose apps")
-see("Done")
-time.sleep(3)
-shot("06-app-list")
-listed = words()
-assert "Settings" not in listed and "Ciúnas" not in listed, f"should not be offered: {listed}"
-ok("Settings and Ciúnas are not in the list")
-shell("input keyevent KEYCODE_BACK")
-see("Choose apps")
-
-# 2. Start from the phone, with a paired Ciúnas put in place.
-saved()
-see("Blocking is off")
-shot("07-home-off")
-tap("Settings")
-see("Your Ciúnas")
-shot("08-settings")
-tap("Your Ciúnas")
-see("Add another Ciúnas")
-shot("09-your-ciunas")
-shell("input keyevent KEYCODE_BACK")
-tap("About Ciúnas")
-see("Privacy")
-shot("10-about")
-shell("input keyevent KEYCODE_BACK")
-tap("Home")
-tap("Start from phone")
-see("Start blocking now?")
-time.sleep(1)
-shot("11-start")
-tap("Start blocking")
-see("Blocking is on")
-time.sleep(1)
-shot("12-home-on")
-ok("blocking starts")
-
-# 3. Does it block?
-shell("input keyevent KEYCODE_HOME")
-for turn in range(5):
-    open_app(target)
-    ok(f"blocked app covered in {wait_for('the blocked screen', blocked_screen, 10):.1f}s")
-    see("Tap your Ciúnas to unlock.")
-    if turn == 0:
-        time.sleep(1)
-        shot("13-blocked")
-    if turn % 2:
-        shell("input keyevent KEYCODE_BACK")
-    else:
-        tap("Close")
-    wait_for("the Home screen", lambda: APP not in in_front() and target not in in_front())
-    time.sleep(1.5)
-    assert not blocked_screen(), "the blocked screen came back over the Home screen"
-ok("Close and Back both go to the Home screen, and it stays there")
-
-open_app(other)
-time.sleep(4)
-assert other in in_front(), f"another app was covered: {in_front()}"
-ok("other apps still open")
-
-# 4. Ways round it.
-shell("input keyevent KEYCODE_HOME")
-pid = shell(f"pidof {APP}").strip()
-shell(f"su 0 kill -9 {pid}")
-wait_for("Ciúnas to be killed", lambda: shell(f"pidof {APP}").strip() != pid)
-back = wait_for("Ciúnas to come back after being killed",
-                lambda: shell(f"pidof {APP}").strip() not in ("", pid), 60)
-open_app(target)
-wait_for("the blocked screen after Ciúnas was killed", blocked_screen, 10)
-ok(f"killed, Ciúnas comes back by itself in {back:.0f}s and still blocks")
-shell("input keyevent KEYCODE_HOME; input keyevent KEYCODE_SLEEP")
-time.sleep(4)
-shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
-time.sleep(1)
-open_app(target)
-wait_for("the blocked screen after sleep", blocked_screen, 10)
-ok("still blocks after the screen was off")
-
-shell("input keyevent KEYCODE_HOME")
-adb("reboot")
-time.sleep(20)
-adb("wait-for-device")
-ready()
-wait_for("the service after a restart", lambda: "BlockService" in shell(f"dumpsys activity services {APP}"), 90)
-ok("carries on by itself after the phone restarts")
-time.sleep(5)
-assert not blocked_screen(), "covered the Home screen after a restart"
-open_app(target)
-wait_for("the blocked screen after a restart", blocked_screen, 20)
-ok("still blocks after a restart")
-shell("input keyevent KEYCODE_HOME")
-
-open_app(APP)
-see("Blocking is on")
-tap("Settings")
-see("Locked while blocking")
-tap("Apps to block")
-see("Locked while blocking is on.")
-shot("14-settings-locked")
-tap("OK")
-ok("apps and Ciúnas are locked while blocking")
-tap("Home")
-
-# 5. A permission switched off is not hidden from the user.
-shell(f"appops set {APP} GET_USAGE_STATS ignore")
-shell("input keyevent KEYCODE_HOME")
-open_app(APP)
-see("Your apps are not being blocked")
-shot("15-not-working")
-shell(f"appops set {APP} GET_USAGE_STATS allow")
-shell("input keyevent KEYCODE_HOME")
-open_app(APP)
-wait_for("the warning to go", lambda: "Your apps are not being blocked" not in words())
-ok("warns if its permission is switched off")
-
-# 6. Emergency unblock.
-tap("Emergency unblock")
-see("Unblock without your Ciúnas?")
-time.sleep(1)
-shot("16-emergency")
-tap("Keep blocking")
-see("Blocking is on")
-tap("Emergency unblock")
-tap("Unblock now")
-see("Blocking is off")
-open_app(target)
-time.sleep(5)
-assert target in in_front(), f"still blocked after an unblock: {in_front()}"
-wait_for("the service to stop", lambda: "ServiceRecord" not in shell(f"dumpsys activity services {APP}"))
-ok("emergency unblock opens the apps, and the checking stops")
-
-# 7. Deleting an app during a block.
-def deleting():
-    return in_front() == f"{APP}/{CODE}.DeletePauseActivity"
+if part != "blocking":
+    shell(f"appops set {APP} GET_USAGE_STATS allow; appops set {APP} SYSTEM_ALERT_WINDOW allow")
 
 
-def ask_to_delete():
-    shell(f"am start -a android.intent.action.DELETE -d package:{APP}")
+def blocking():
+    """Setup, starting, blocking, ways round it, and an emergency unblock."""
+    # 1. Setup, as a new user sees it.
+    open_app(APP)
+    see("Welcome to Ciúnas")
+    shot("01-welcome")
+    tap("Get started")
+    see("Allow usage access")
+    shot("02-usage-access")
+    tap("Allow usage access")
+    wait_for("Android's usage access page", lambda: any("usage" in w.lower() for w in words()) and "settings" in in_front().lower())
+    time.sleep(2)
+    shot("03-android-usage-access")
+    shell(f"appops set {APP} GET_USAGE_STATS allow")
+    open_app(APP)
+    see("Allow display over apps")
+    ok("setup moves on after usage access")
+    shot("04-cover-apps")
+    shell(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
+    shell("input keyevent KEYCODE_HOME")
+    open_app(APP)
+    see("Choose apps to block")
+    ok("setup moves on after display over apps")
+    shot("05-choose-apps")
+    tap("Choose apps")
+    see("Done")
+    time.sleep(3)
+    shot("06-app-list")
+    listed = words()
+    assert "Settings" not in listed and "Ciúnas" not in listed, f"should not be offered: {listed}"
+    ok("Settings and Ciúnas are not in the list")
+    shell("input keyevent KEYCODE_BACK")
+    see("Choose apps")
 
-
-saved(blockStartedAt=now() - 5 * MINUTE)
-see("Blocking is on")
-shell("input keyevent KEYCODE_HOME")
-ask_to_delete()
-ok(f"deleting paused in {wait_for('the wait before deleting', deleting, 10):.1f}s")
-see("Give it a minute")
-time.sleep(1)
-shot("17-delete-wait")
-tap("Keep blocking")
-wait_for("the Home screen", lambda: APP not in in_front())
-ask_to_delete()
-wait_for("the wait before deleting, again", deleting, 10)
-time.sleep(40)
-assert "Let me delete" not in words(), "let them through too soon"
-wait_for("the way through", lambda: "Let me delete" in words(), 60)
-tap("Let me delete")
-wait_for("the Home screen", lambda: APP not in in_front())
-ask_to_delete()
-time.sleep(5)
-assert "ninstall" in in_front(), f"deleting was not allowed after the wait: {in_front()}"
-ok("after a minute's wait, deleting is allowed")
-shell("input keyevent KEYCODE_HOME")
-
-# 8. A timer, and a break.
-saved(blockStartedAt=now() - 65 * MINUTE, blockEndsAt=now() + 40_000, breakMinutes=15)
-see_part("Ends by itself at")
-shot("18-timer")
-shell("input keyevent KEYCODE_HOME")
-open_app(target)
-wait_for("the blocked screen before the timer ends", blocked_screen, 10)
-tap("Close")
-time.sleep(42)
-open_app(target)
-time.sleep(4)
-assert target in in_front(), f"still blocked after the timer: {in_front()}"
-ok("a timer ends the block by itself")
-open_app(APP)
-see("Blocking is off")
-tap("Activity")
-see("Won back this month")
-see("Stamp ready")
-time.sleep(1)
-shot("19-activity")
-ok("the hour counts towards today's stamp")
-
-saved(blockStartedAt=now() - 5 * MINUTE, breakMinutes=15)
-tap("15-minute break")
-see("On a break")
-time.sleep(1)
-shot("20-break")
-shell("input keyevent KEYCODE_HOME")
-open_app(target)
-time.sleep(4)
-assert target in in_front(), f"blocked during a break: {in_front()}"
-ok("apps open during a break")
-saved(blockStartedAt=now() - 5 * MINUTE, breakMinutes=15, breakEndsAt=now() + 25_000)
-see("On a break")
-open_app(target)
-time.sleep(2)
-assert target in in_front(), f"blocked before the break was over: {in_front()}"
-wait_for("blocking to come back after a break", blocked_screen, 45)
-ok("blocking comes back by itself after a break, over an app left open")
-
-# 9. A schedule, with Ciúnas closed.
-shell(f"appops set {APP} SCHEDULE_EXACT_ALARM allow")
-begins = phone_time() + datetime.timedelta(minutes=2)
-start = begins.hour * 60 + begins.minute
-saved(scheduleOn=True, scheduleStart=start, scheduleEnd=start + 30,
-      scheduleDays=[str(d) for d in range(1, 8)], breakMinutes=0, scheduleVideoSeen=True)
-see("Blocking is off")
-shell("input keyevent KEYCODE_HOME")
-time.sleep(2)
-shell(f"am kill {APP}")
-time.sleep(1)
-assert not shell(f"pidof {APP}").strip(), "Ciúnas did not close"
-open_app(target)
-time.sleep(3)
-assert target in in_front(), "blocked before the schedule began"
-waited = wait_for("the schedule to start blocking", blocked_screen, 150)
-late = (phone_time() - begins.replace(second=0)).total_seconds()
-ok(f"a schedule starts by itself with Ciúnas closed, {late:.0f}s after its time")
-open_app(APP)
-see("Blocking is on")
-see_part("Ends by itself at")
-tap("Settings")
-scroll_to("Locked while a schedule is running")
-shot("21-schedule-running")
-ok("the schedule is locked while it runs")
-
-# 10. Settings, and setting a schedule by hand.
-saved()
-tap("Settings")
-see("Slow down deleting")
-shot("22-settings")
-tap("Free unblocks")
-see("Turn off free unblocks?")
-tap("Turn off anyway")
-see("Off. You can still buy one")
-tap("Breaks")
-see("Break length")
-time.sleep(1)
-shot("23-breaks")
-tap("30 minutes")
-see("30 minutes each")
-scroll_to("Schedule")
-tap("Schedule")
-see("Got it")
-time.sleep(3)
-shot("24-schedule-video")
-tap("Got it")
-see("Turn on schedule")
-time.sleep(1)
-shot("25-schedule")
-tap("Start")
-time.sleep(1)
-shot("26-time")
-tap("OK")
-tap("Turn on schedule")
-scroll_to("Times and days")
-shot("27-settings-more")
-ok("settings and the schedule can be changed")
-
-# With the free ones off, one has to be bought. Virtual phones have no Play Store to buy it from.
-tap("Home")
-tap("Start from phone")
-tap("Start blocking")
-see("Blocking is on")
-tap("Emergency unblock")
-see("No emergency unblocks left")
-see_part("Buying more is not available right now")
-time.sleep(1)
-shot("28-buy")
-tap("OK")
-ok("without a Play Store, buying says so and blocking stays on")
-
-# 11. Stamps: the last one on a card.
-today = phone_time().date()
-stamps = json.load(open(pathlib.Path(__file__).parents[2] / "Ciunas/Resources/stamps.json"))
-month = stamps["months"][str(today.month)]
-art = (month["stamps"] + stamps["core"])[:20]
-card = [{"day": f"{today:%Y-%m}-{d:02d}", "art": a, "tilt": (i * 5 % 13) - 6, "postmark": i % 2 == 0}
-        for i, (d, a) in enumerate(zip([d for d in range(1, 29) if d != today.day], art[1:]))]
-day = 24 * 60 * MINUTE
-blocks = [[now() - n * day - (40 + n * 23 % 200) * MINUTE, now() - n * day] for n in range(27, 0, -1) if n % 6]
-blocks.append([now() - 75 * MINUTE, now() - 5 * MINUTE])
-full = dict(sessions=json.dumps(blocks), breakMinutes=15,
-            stampCards=json.dumps([{"month": "2020-01", "stamps": card[:8]}, {"month": f"{today:%Y-%m}", "stamps": card}]))
-saved(**full)
-tap("Activity")
-see("Stamp ready")
-time.sleep(1)
-shot("29-stamps")
-press(f"Stamp, {int(card[0]['day'][-2:])} ")
-see("Tap the stamp to turn it over")
-time.sleep(2.5)
-shot("30-stamp-back")
-shell("input keyevent KEYCODE_BACK")
-time.sleep(1)
-if not box_of('content-desc="Today\'s stamp is ready'):
-    shell("input swipe 540 1700 540 1000 400")
+    # 2. Start from the phone, with a paired Ciúnas put in place.
+    saved()
+    see("Blocking is off")
+    shot("07-home-off")
+    tap("Settings")
+    see("Your Ciúnas")
+    shot("08-settings")
+    tap("Your Ciúnas")
+    see("Add another Ciúnas")
+    shot("09-your-ciunas")
+    shell("input keyevent KEYCODE_BACK")
+    tap("About Ciúnas")
+    see("Privacy")
+    shot("10-about")
+    shell("input keyevent KEYCODE_BACK")
+    tap("Home")
+    tap("Start from phone")
+    see("Start blocking now?")
     time.sleep(1)
-press("Today's stamp is ready", hold=1200)
-see("Card complete!")
-time.sleep(1)
-shot("31-card-complete")
-scroll_to("Share my card")
-codes = json.load(open(pathlib.Path(__file__).parents[2] / "Ciunas/Resources/reward-codes.json"))
-if f"{today:%Y-%m}" in codes:
-    assert codes[f"{today:%Y-%m}"][0] in words(), f"no discount code: {words()}"
-shot("32-code")
-tap("Share my card")
-wait_for("Android's share sheet", lambda: APP not in in_front() or "intentresolver" in in_front().lower() or "Chooser" in in_front())
-time.sleep(2)
-shot("33-share")
-subprocess.run(f"adb exec-out run-as {APP} cat cache/share/ciunas-card.png > {shots}/34-shared-card.png", shell=True)
-assert (shots / "34-shared-card.png").stat().st_size > 20_000, "the shared picture is empty"
-ok("holding stamps the day, a full card gives its code, and the card can be shared")
-shell("input keyevent KEYCODE_BACK; input keyevent KEYCODE_BACK")
+    shot("11-start")
+    tap("Start blocking")
+    see("Blocking is on")
+    time.sleep(1)
+    shot("12-home-on")
+    ok("blocking starts")
 
-saved(**full)
-tap("Activity")
-scroll_to("Breakdown")
-tap("Breakdown")
-see("Last 4 weeks")
-shot("35-breakdown")
-shell(f"am start -n {APP}/{CODE}.WidgetPreviewActivity")
-time.sleep(2)
-shot("36-widget")
-see_part("stamps")
-ok("the widget draws")
+    # 3. Does it block?
+    shell("input keyevent KEYCODE_HOME")
+    for turn in range(5):
+        open_app(target)
+        ok(f"blocked app covered in {wait_for('the blocked screen', blocked_screen, 10):.1f}s")
+        see("Tap your Ciúnas to unlock.")
+        if turn == 0:
+            time.sleep(1)
+            shot("13-blocked")
+        if turn % 2:
+            shell("input keyevent KEYCODE_BACK")
+        else:
+            tap("Close")
+        wait_for("the Home screen", lambda: APP not in in_front() and target not in in_front())
+        time.sleep(1.5)
+        assert not blocked_screen(), "the blocked screen came back over the Home screen"
+    ok("Close and Back both go to the Home screen, and it stays there")
 
-# 12. A reminder.
-shell(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
-saved(remindersOn=True, reminderMinutes=1, slowDeleting=True)
-see("Blocking is off")
-open_app(target)
-time.sleep(65)
-# What Android's alarm does, without waiting for it.
-wake = f"su 0 am broadcast -n {APP}/{CODE}.core.WakeReceiver -a {CODE}"
-shell(f"{wake}.REMINDER")
-wait_for("the reminder", lambda: "on your chosen apps today" in shell("dumpsys notification --noredact"))
-shell("cmd statusbar expand-notifications")
-time.sleep(2)
-shot("37-reminder")
-shell("cmd statusbar collapse")
-shell(f"{wake}.AGAIN --ei minutes 15")
-wait_for("remind me again", lambda: 'name="againMinutes" value="15"' in shell(f"run-as {APP} cat shared_prefs/ciunas.xml"))
-ok("reminds after the set time, and can be asked to remind again")
+    open_app(other)
+    time.sleep(4)
+    assert other in in_front(), f"another app was covered: {in_front()}"
+    ok("other apps still open")
 
-wanted = shell(f"dumpsys package {APP}")
-assert "android.permission.INTERNET" not in wanted, "the app can reach the internet"
-ok("no internet permission")
-for gone in ("ACCESS_NETWORK_STATE", "datatransport"):
-    assert gone not in wanted, f"{gone} should have been left out"
+    # 4. Ways round it.
+    shell("input keyevent KEYCODE_HOME")
+    pid = shell(f"pidof {APP}").strip()
+    shell(f"su 0 kill -9 {pid}")
+    wait_for("Ciúnas to be killed", lambda: shell(f"pidof {APP}").strip() != pid)
+    back = wait_for("Ciúnas to come back after being killed",
+                    lambda: shell(f"pidof {APP}").strip() not in ("", pid), 60)
+    open_app(target)
+    wait_for("the blocked screen after Ciúnas was killed", blocked_screen, 10)
+    ok(f"killed, Ciúnas comes back by itself in {back:.0f}s and still blocks")
+    shell("input keyevent KEYCODE_HOME; input keyevent KEYCODE_SLEEP")
+    time.sleep(4)
+    shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
+    time.sleep(1)
+    open_app(target)
+    wait_for("the blocked screen after sleep", blocked_screen, 10)
+    ok("still blocks after the screen was off")
 
-# 13. The Play Store version: smaller, and built a different way.
-adb("uninstall", APP)
-DEBUG, APP = APP, CODE
-if "Success" not in adb("install", release):
-    sys.exit("FAILED: the Play Store version did not install")
-shell(f"appops set {APP} GET_USAGE_STATS allow; appops set {APP} SYSTEM_ALERT_WINDOW allow")
-open_app(APP)
-see("Welcome to Ciúnas")
-time.sleep(1)
-shell(f"am force-stop {APP}")
-folder = f"/data/data/{APP}"
-owner = shell(f"su 0 stat -c %u {folder}").strip()
-text = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>" + "".join(
-    pref(k, v) for k, v in {"setupDone": True, "chosenApps": [target], "pairedTags": TAGS, **full}.items()) + "</map>"
-(shots / "saved.xml").write_text(text)
-adb("push", str(shots / "saved.xml"), "/data/local/tmp/saved.xml")
-shell(f"su 0 mkdir -p {folder}/shared_prefs; su 0 cp /data/local/tmp/saved.xml {folder}/shared_prefs/ciunas.xml; "
-      f"su 0 chown -R {owner}:{owner} {folder}/shared_prefs; su 0 restorecon -R {folder}/shared_prefs")
-open_app(APP)
-see("Blocking is off")
-tap("Activity")
-see("Stamp ready")
-time.sleep(1)
-shot("38-release-stamps")
-press(f"Stamp, {int(card[0]['day'][-2:])} ")
-see("Tap the stamp to turn it over")
-shell("input keyevent KEYCODE_BACK")
-time.sleep(1)
-tap("Home")
-tap("Start from phone")
-tap("Start blocking")
-see("Blocking is on")
-shell("input keyevent KEYCODE_HOME")
-open_app(target)
-wait_for("the blocked screen in the Play Store version", lambda: in_front() == f"{APP}/{CODE}.BlockedActivity", 10)
-tap("Close")
-open_app(APP)
-for _ in range(3):
+    shell("input keyevent KEYCODE_HOME")
+    adb("reboot")
+    time.sleep(20)
+    adb("wait-for-device")
+    ready()
+    wait_for("the service after a restart", lambda: "BlockService" in shell(f"dumpsys activity services {APP}"), 90)
+    ok("carries on by itself after the phone restarts")
+    time.sleep(5)
+    assert not blocked_screen(), "covered the Home screen after a restart"
+    open_app(target)
+    wait_for("the blocked screen after a restart", blocked_screen, 20)
+    ok("still blocks after a restart")
+    shell("input keyevent KEYCODE_HOME")
+
+    open_app(APP)
+    see("Blocking is on")
+    tap("Settings")
+    see("Locked while blocking")
+    tap("Apps to block")
+    see("Locked while blocking is on.")
+    shot("14-settings-locked")
+    tap("OK")
+    ok("apps and Ciúnas are locked while blocking")
+    tap("Home")
+
+    # 5. A permission switched off is not hidden from the user.
+    shell(f"appops set {APP} GET_USAGE_STATS ignore")
+    shell("input keyevent KEYCODE_HOME")
+    open_app(APP)
+    see("Your apps are not being blocked")
+    shot("15-not-working")
+    shell(f"appops set {APP} GET_USAGE_STATS allow")
+    shell("input keyevent KEYCODE_HOME")
+    open_app(APP)
+    wait_for("the warning to go", lambda: "Your apps are not being blocked" not in words())
+    ok("warns if its permission is switched off")
+
+    # 6. Emergency unblock.
+    tap("Emergency unblock")
+    see("Unblock without your Ciúnas?")
+    time.sleep(1)
+    shot("16-emergency")
+    tap("Keep blocking")
+    see("Blocking is on")
     tap("Emergency unblock")
     tap("Unblock now")
     see("Blocking is off")
+    open_app(target)
+    time.sleep(5)
+    assert target in in_front(), f"still blocked after an unblock: {in_front()}"
+    wait_for("the service to stop", lambda: "ServiceRecord" not in shell(f"dumpsys activity services {APP}"))
+    ok("emergency unblock opens the apps, and the checking stops")
+
+    wanted = shell(f"dumpsys package {APP}")
+    assert "android.permission.INTERNET" not in wanted, "the app can reach the internet"
+    ok("no internet permission")
+    for gone in ("ACCESS_NETWORK_STATE", "datatransport"):
+        assert gone not in wanted, f"{gone} should have been left out"
+
+
+def timing():
+    """What happens by itself: waits, timers, breaks, schedules and reminders."""
+    # 7. Deleting an app during a block.
+    def deleting():
+        return in_front() == f"{APP}/{CODE}.DeletePauseActivity"
+
+
+    def ask_to_delete():
+        shell(f"am start -a android.intent.action.DELETE -d package:{APP}")
+
+
+    saved(blockStartedAt=now() - 5 * MINUTE)
+    see("Blocking is on")
+    shell("input keyevent KEYCODE_HOME")
+    ask_to_delete()
+    ok(f"deleting paused in {wait_for('the wait before deleting', deleting, 10):.1f}s")
+    see("Give it a minute")
+    time.sleep(1)
+    shot("17-delete-wait")
+    tap("Keep blocking")
+    wait_for("the Home screen", lambda: APP not in in_front())
+    ask_to_delete()
+    wait_for("the wait before deleting, again", deleting, 10)
+    time.sleep(40)
+    assert "Let me delete" not in words(), "let them through too soon"
+    wait_for("the way through", lambda: "Let me delete" in words(), 60)
+    tap("Let me delete")
+    wait_for("the Home screen", lambda: APP not in in_front())
+    ask_to_delete()
+    time.sleep(5)
+    assert "ninstall" in in_front(), f"deleting was not allowed after the wait: {in_front()}"
+    ok("after a minute's wait, deleting is allowed")
+    shell("input keyevent KEYCODE_HOME")
+
+    # 8. A timer, and a break.
+    saved(blockStartedAt=now() - 65 * MINUTE, blockEndsAt=now() + 40_000, breakMinutes=15)
+    see_part("Ends by itself at")
+    shot("18-timer")
+    shell("input keyevent KEYCODE_HOME")
+    open_app(target)
+    wait_for("the blocked screen before the timer ends", blocked_screen, 10)
+    tap("Close")
+    time.sleep(42)
+    open_app(target)
+    time.sleep(4)
+    assert target in in_front(), f"still blocked after the timer: {in_front()}"
+    ok("a timer ends the block by itself")
+    open_app(APP)
+    see("Blocking is off")
+    tap("Activity")
+    see("Won back this month")
+    see("Stamp ready")
+    time.sleep(1)
+    shot("19-activity")
+    ok("the hour counts towards today's stamp")
+
+    saved(blockStartedAt=now() - 5 * MINUTE, breakMinutes=15)
+    tap("15-minute break")
+    see("On a break")
+    time.sleep(1)
+    shot("20-break")
+    shell("input keyevent KEYCODE_HOME")
+    open_app(target)
+    time.sleep(4)
+    assert target in in_front(), f"blocked during a break: {in_front()}"
+    ok("apps open during a break")
+    saved(blockStartedAt=now() - 5 * MINUTE, breakMinutes=15, breakEndsAt=now() + 25_000)
+    see("On a break")
+    open_app(target)
+    time.sleep(2)
+    assert target in in_front(), f"blocked before the break was over: {in_front()}"
+    wait_for("blocking to come back after a break", blocked_screen, 45)
+    ok("blocking comes back by itself after a break, over an app left open")
+
+    # 9. A schedule, with Ciúnas closed.
+    shell(f"appops set {APP} SCHEDULE_EXACT_ALARM allow")
+    begins = phone_time() + datetime.timedelta(minutes=2)
+    start = begins.hour * 60 + begins.minute
+    saved(scheduleOn=True, scheduleStart=start, scheduleEnd=start + 30,
+          scheduleDays=[str(d) for d in range(1, 8)], breakMinutes=0, scheduleVideoSeen=True)
+    see("Blocking is off")
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    shell(f"am kill {APP}")
+    time.sleep(1)
+    assert not shell(f"pidof {APP}").strip(), "Ciúnas did not close"
+    open_app(target)
+    time.sleep(3)
+    assert target in in_front(), "blocked before the schedule began"
+    waited = wait_for("the schedule to start blocking", blocked_screen, 150)
+    late = (phone_time() - begins.replace(second=0)).total_seconds()
+    ok(f"a schedule starts by itself with Ciúnas closed, {late:.0f}s after its time")
+    open_app(APP)
+    see("Blocking is on")
+    see_part("Ends by itself at")
+    tap("Settings")
+    scroll_to("Locked while a schedule is running")
+    shot("21-schedule-running")
+    ok("the schedule is locked while it runs")
+
+    # 12. A reminder.
+    shell(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
+    saved(remindersOn=True, reminderMinutes=1, slowDeleting=True)
+    see("Blocking is off")
+    open_app(target)
+    time.sleep(65)
+    # What Android's alarm does, without waiting for it.
+    wake = f"su 0 am broadcast -n {APP}/{CODE}.core.WakeReceiver -a {CODE}"
+    shell(f"{wake}.REMINDER")
+    wait_for("the reminder", lambda: "on your chosen apps today" in shell("dumpsys notification --noredact"))
+    shell("cmd statusbar expand-notifications")
+    time.sleep(2)
+    shot("37-reminder")
+    shell("cmd statusbar collapse")
+    shell(f"{wake}.AGAIN --ei minutes 15")
+    wait_for("remind me again", lambda: 'name="againMinutes" value="15"' in shell(f"run-as {APP} cat shared_prefs/ciunas.xml"))
+    ok("reminds after the set time, and can be asked to remind again")
+
+
+def screens():
+    """Settings, Activity and stamps, then the Play Store version."""
+    global APP
+    # 10. Settings, and setting a schedule by hand.
+    saved()
+    tap("Settings")
+    see("Slow down deleting")
+    shot("22-settings")
+    tap("Free unblocks")
+    see("Turn off free unblocks?")
+    tap("Turn off anyway")
+    see("Off. You can still buy one")
+    tap("Breaks")
+    see("Break length")
+    time.sleep(1)
+    shot("23-breaks")
+    tap("30 minutes")
+    see("30 minutes each")
+    scroll_to("Schedule")
+    tap("Schedule")
+    see("Got it")
+    time.sleep(3)
+    shot("24-schedule-video")
+    tap("Got it")
+    see("Turn on schedule")
+    time.sleep(1)
+    shot("25-schedule")
+    tap("Start")
+    time.sleep(1)
+    shot("26-time")
+    tap("OK")
+    tap("Turn on schedule")
+    scroll_to("Times and days")
+    shot("27-settings-more")
+    ok("settings and the schedule can be changed")
+
+    # With the free ones off, one has to be bought. Virtual phones have no Play Store to buy it from.
+    tap("Home")
     tap("Start from phone")
     tap("Start blocking")
     see("Blocking is on")
-tap("Emergency unblock")
-see_part("Buying more is not available right now")
-ok("the Play Store version works too")
+    tap("Emergency unblock")
+    see("No emergency unblocks left")
+    see_part("Buying more is not available right now")
+    time.sleep(1)
+    shot("28-buy")
+    tap("OK")
+    ok("without a Play Store, buying says so and blocking stays on")
 
+    # 11. Stamps: the last one on a card.
+    today = phone_time().date()
+    stamps = json.load(open(pathlib.Path(__file__).parents[2] / "Ciunas/Resources/stamps.json"))
+    month = stamps["months"][str(today.month)]
+    art = (month["stamps"] + stamps["core"])[:20]
+    card = [{"day": f"{today:%Y-%m}-{d:02d}", "art": a, "tilt": (i * 5 % 13) - 6, "postmark": i % 2 == 0}
+            for i, (d, a) in enumerate(zip([d for d in range(1, 29) if d != today.day], art[1:]))]
+    day = 24 * 60 * MINUTE
+    blocks = [[now() - n * day - (40 + n * 23 % 200) * MINUTE, now() - n * day] for n in range(27, 0, -1) if n % 6]
+    blocks.append([now() - 75 * MINUTE, now() - 5 * MINUTE])
+    full = dict(sessions=json.dumps(blocks), breakMinutes=15,
+                stampCards=json.dumps([{"month": "2020-01", "stamps": card[:8]}, {"month": f"{today:%Y-%m}", "stamps": card}]))
+    saved(**full)
+    tap("Activity")
+    see("Stamp ready")
+    time.sleep(1)
+    shot("29-stamps")
+    press(f"Stamp, {int(card[0]['day'][-2:])} ")
+    see("Tap the stamp to turn it over")
+    time.sleep(2.5)
+    shot("30-stamp-back")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+    if not box_of('content-desc="Today\'s stamp is ready'):
+        shell("input swipe 540 1700 540 1000 400")
+        time.sleep(1)
+    press("Today's stamp is ready", hold=1200)
+    see("Card complete!")
+    time.sleep(1)
+    shot("31-card-complete")
+    scroll_to("Share my card")
+    codes = json.load(open(pathlib.Path(__file__).parents[2] / "Ciunas/Resources/reward-codes.json"))
+    if f"{today:%Y-%m}" in codes:
+        assert codes[f"{today:%Y-%m}"][0] in words(), f"no discount code: {words()}"
+    shot("32-code")
+    tap("Share my card")
+    wait_for("Android's share sheet", lambda: APP not in in_front() or "intentresolver" in in_front().lower() or "Chooser" in in_front())
+    time.sleep(2)
+    shot("33-share")
+    subprocess.run(f"adb exec-out run-as {APP} cat cache/share/ciunas-card.png > {shots}/34-shared-card.png", shell=True)
+    assert (shots / "34-shared-card.png").stat().st_size > 20_000, "the shared picture is empty"
+    ok("holding stamps the day, a full card gives its code, and the card can be shared")
+    shell("input keyevent KEYCODE_BACK; input keyevent KEYCODE_BACK")
+
+    saved(**full)
+    tap("Activity")
+    scroll_to("Breakdown")
+    tap("Breakdown")
+    see("Last 4 weeks")
+    shot("35-breakdown")
+    shell(f"am start -n {APP}/{CODE}.WidgetPreviewActivity")
+    time.sleep(2)
+    shot("36-widget")
+    see_part("stamps")
+    ok("the widget draws")
+
+    # 13. The Play Store version: smaller, and built a different way.
+    adb("uninstall", APP)
+    APP = CODE
+    if "Success" not in adb("install", release):
+        sys.exit("FAILED: the Play Store version did not install")
+    shell(f"appops set {APP} GET_USAGE_STATS allow; appops set {APP} SYSTEM_ALERT_WINDOW allow")
+    open_app(APP)
+    see("Welcome to Ciúnas")
+    time.sleep(1)
+    shell(f"am force-stop {APP}")
+    folder = f"/data/data/{APP}"
+    owner = shell(f"su 0 stat -c %u {folder}").strip()
+    text = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>" + "".join(
+        pref(k, v) for k, v in {"setupDone": True, "chosenApps": [target], "pairedTags": TAGS, **full}.items()) + "</map>"
+    (shots / "saved.xml").write_text(text)
+    adb("push", str(shots / "saved.xml"), "/data/local/tmp/saved.xml")
+    shell(f"su 0 mkdir -p {folder}/shared_prefs; su 0 cp /data/local/tmp/saved.xml {folder}/shared_prefs/ciunas.xml; "
+          f"su 0 chown -R {owner}:{owner} {folder}/shared_prefs; su 0 restorecon -R {folder}/shared_prefs")
+    open_app(APP)
+    see("Blocking is off")
+    tap("Activity")
+    see("Stamp ready")
+    time.sleep(1)
+    shot("38-release-stamps")
+    press(f"Stamp, {int(card[0]['day'][-2:])} ")
+    see("Tap the stamp to turn it over")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+    tap("Home")
+    tap("Start from phone")
+    tap("Start blocking")
+    see("Blocking is on")
+    shell("input keyevent KEYCODE_HOME")
+    open_app(target)
+    wait_for("the blocked screen in the Play Store version", lambda: in_front() == f"{APP}/{CODE}.BlockedActivity", 10)
+    tap("Close")
+    open_app(APP)
+    for _ in range(3):
+        tap("Emergency unblock")
+        tap("Unblock now")
+        see("Blocking is off")
+        tap("Start from phone")
+        tap("Start blocking")
+        see("Blocking is on")
+    tap("Emergency unblock")
+    see_part("Buying more is not available right now")
+    ok("the Play Store version works too")
+
+
+{"blocking": blocking, "timing": timing, "screens": screens}[part]()
 crashes = shell("logcat -d -b crash")
 assert CODE not in crashes, crashes
 print("ALL PASSED")

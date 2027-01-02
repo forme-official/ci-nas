@@ -1,0 +1,56 @@
+# Makes the file to upload to Google Play. Started by hand only, and sends nothing to Google.
+# Needs two secrets: ANDROID_UPLOAD_KEYSTORE (the key file as base64 text) and
+# ANDROID_UPLOAD_PASSWORD.
+
+name: Android for Google Play
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack the key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::Add the secrets ANDROID_UPLOAD_KEYSTORE and ANDROID_UPLOAD_PASSWORD first."
+            exit 1
+          fi
+          echo "$KEYSTORE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/upload.jks"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        working-directory: android
+        env:
+          UPLOAD_KEYSTORE: ${{ runner.temp }}/upload.jks
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew testDebugUnitTest bundleRelease
+
+      - name: Check the signature
+        run: |
+          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab | grep "jar verified"
+          keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab | grep "CN=FORME"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ciunas-for-google-play
+          path: android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
