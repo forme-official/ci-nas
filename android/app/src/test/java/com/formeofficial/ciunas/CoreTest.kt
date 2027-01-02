@@ -6,6 +6,7 @@ import com.formeofficial.ciunas.core.Block
 import com.formeofficial.ciunas.core.BoughtUnblocks
 import com.formeofficial.ciunas.core.EmergencyUnblocks
 import com.formeofficial.ciunas.core.Foreground
+import com.formeofficial.ciunas.core.NewEvents
 import com.formeofficial.ciunas.core.PairedTag
 import com.formeofficial.ciunas.core.PairedTags
 import com.formeofficial.ciunas.core.ScheduleTimes
@@ -291,6 +292,13 @@ class CoreTest {
             foreground.apply(Event.ACTIVITY_RESUMED, "home", "Main")
             assertEquals("home", foreground.app)
         }
+    }
+
+    @Test fun eachEventCountsOnce() {
+        val new = NewEvents()
+        assertEquals(listOf("a", "b"), new.of(listOf("a", "b")) { it })
+        assertEquals(listOf("c"), new.of(listOf("b", "c")) { it })
+        assertEquals(emptyList<String>(), new.of(listOf("b", "c")) { it })
     }
 
     @Test fun noticesAnAppBeingDeleted() {

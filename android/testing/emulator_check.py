@@ -737,6 +737,11 @@ def try_opening(app, how, results):
         shell(f"pm clear {app}")
     open_app(app)
     took = stays_blocked()
+    if took is None and in_front().split("/")[0] not in (app, "com.google.android.permissioncontroller", "com.android.permissioncontroller"):
+        # The app closed itself, or sent the user to another app, such as Google sign-in.
+        print("Not open:", app, how, "in front:", in_front())
+        results.append(0)
+        return
     results.append(took)
     if took is not None:
         return
@@ -777,6 +782,16 @@ def clock():
         print("Clock", name, before, "->", phone_time())
         for app in apps[:4]:
             try_opening(app, "cold", results)
+        shell("input keyevent KEYCODE_HOME")
+        time.sleep(1.5)
+        open_app("com.android.settings")
+        time.sleep(5)
+        assert in_front().startswith("com.android.settings"), f"Settings was covered: {in_front()}"
+    # And again when the block starts after the clock was changed.
+    saved(chosenApps=apps, blockStartedAt=now() - 5 * MINUTE)
+    see("Blocking is on")
+    for app in apps[:4]:
+        try_opening(app, "cold", results)
     report(results)
     ok("blocking holds when the clock is changed")
 

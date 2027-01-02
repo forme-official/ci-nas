@@ -36,6 +36,7 @@ import java.util.Date
 class BlockService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val foreground = Foreground()
+    private val newEvents = NewEvents()
     private lateinit var store: Store
     private lateinit var usage: UsageStatsManager
     private lateinit var power: PowerManager
@@ -124,13 +125,24 @@ class BlockService : Service() {
         // The clock was moved back.
         if (readUpTo > now) readUpTo = now
         // Reads the last few seconds again each time, as a busy phone can report an
-        // app opening late. Replaying is harmless: only the newest one counts.
-        val events = usage.queryEvents(readUpTo - OVERLAP, now) ?: return
-        val event = UsageEvents.Event()
-        while (events.getNextEvent(event)) {
-            foreground.apply(event.eventType, event.packageName, event.className)
+        // app opening late.
+        val events = eventsBetween(readUpTo - OVERLAP, now).toMutableList()
+        val shift = ClockShift.now(this)
+        if (shift != 0L) {
+            // The clock was moved, so the phone may be putting the wrong time on
+            // events. Look there too. Android won't read from a time still to come.
+            events += eventsBetween(minOf(readUpTo + shift - OVERLAP, now), now + shift + OVERLAP)
         }
+        newEvents.of(events) { "${it.timeStamp} ${it.eventType} ${it.packageName} ${it.className}" }
+            .forEach { foreground.apply(it.eventType, it.packageName, it.className) }
         readUpTo = now
+    }
+
+    private fun eventsBetween(from: Long, to: Long): List<UsageEvents.Event> {
+        val events = usage.queryEvents(from, to) ?: return emptyList()
+        return buildList {
+            while (events.hasNextEvent()) add(UsageEvents.Event().also(events::getNextEvent))
+        }
     }
 
     private fun notification(): Notification {
