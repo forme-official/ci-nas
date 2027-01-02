@@ -217,7 +217,7 @@ def blocking():
     assert "Settings" not in listed and "Ciúnas" not in listed, f"should not be offered: {listed}"
     ok("Settings and Ciúnas are not in the list")
     tap("Camera")
-    tap("Done")
+    tap("Done (1 chosen)")
     see("STEP 4 OF 6")
     time.sleep(1)
     shot("06a-pair")
@@ -476,8 +476,14 @@ def timing():
     time.sleep(65)
     # What Android's alarm does, without waiting for it.
     wake = f"su 0 am broadcast -n {APP}/{CODE}.core.WakeReceiver -a {CODE}"
-    shell(f"{wake}.REMINDER")
-    wait_for("the reminder", lambda: "on your chosen apps today" in shell("dumpsys notification --noredact"))
+
+    def reminded():
+        shell(f"{wake}.REMINDER")
+        time.sleep(2)
+        return "on your chosen apps today" in shell("dumpsys notification --noredact")
+
+    # A slow virtual phone may take a while to open the app.
+    wait_for("the reminder", reminded, 60)
     shell("cmd statusbar expand-notifications")
     time.sleep(2)
     shot("37-reminder")
@@ -675,7 +681,10 @@ def store():
     tap("Breakdown")
     page("breakdown")
     saved(**nice)
+    see("Blocking is off")
+    time.sleep(3)
     tap("Settings")
+    see("Slow down deleting")
     page("settings")
     scroll_to("Times and days")
     tap("Times and days")
