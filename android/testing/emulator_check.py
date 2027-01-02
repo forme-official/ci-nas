@@ -650,9 +650,13 @@ def screens():
 
 def store():
     """Clean pictures for the Play Store listing."""
+    # Late in the month, so the numbers look like someone has been using it.
+    shell("settings put global auto_time 0")
+    shell(f"su 0 date {phone_time():%m}241348{phone_time():%Y}.00")
+    time.sleep(3)
     shell("settings put global sysui_demo_allowed 1")
     demo = "am broadcast -a com.android.systemui.demo -e command"
-    shell(f"{demo} enter; {demo} clock -e hhmm 1000; {demo} notifications -e visible false; "
+    shell(f"{demo} enter; {demo} clock -e hhmm 1348; {demo} notifications -e visible false; "
           f"{demo} battery -e level 100 -e plugged false; {demo} network -e wifi show -e level 4 -e mobile hide")
     installed = shell("pm list packages")
     apps = [target] + [a for a in ("com.google.android.youtube", "com.android.chrome", "com.google.android.apps.photos")
@@ -661,8 +665,8 @@ def store():
     blocks = [[now() - n * day - (70 + n * 37 % 160) * MINUTE, now() - n * day] for n in range(27, 0, -1) if n % 6]
     today = phone_time().date()
     stamps = json.load(open(pathlib.Path(__file__).parents[2] / "Ciunas/Resources/stamps.json"))
-    card = [{"day": f"{today:%Y-%m}-{i + 1:02d}", "art": a, "tilt": (i * 5 % 13) - 6, "postmark": i % 2 == 0}
-            for i, a in enumerate(stamps["months"][str(today.month)]["stamps"][:12])]
+    card = [{"day": f"{today:%Y-%m}-{d:02d}", "art": a, "tilt": (i * 5 % 13) - 6, "postmark": i % 2 == 0}
+            for i, (d, a) in enumerate(zip([d for d in range(1, 24) if d % 2], stamps["months"][str(today.month)]["stamps"]))]
     nice = dict(chosenApps=apps, sessions=json.dumps(blocks), breakMinutes=15, scheduleVideoSeen=True,
                 scheduleOn=True, stampCards=json.dumps([{"month": f"{today:%Y-%m}", "stamps": card}]))
 
