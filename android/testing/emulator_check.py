@@ -704,8 +704,8 @@ def store():
 
 def stays_blocked(seconds=12):
     """Seconds until the Ciúnas screen is up and stays up, or None if it never does."""
-    start, since = time.time(), None
-    while time.time() - start < seconds:
+    start, since, asked = time.time(), None, False
+    while time.time() - start < (30 if asked else seconds):
         if blocked_screen():
             since = since or time.time()
             if time.time() - since > 1.5:
@@ -713,7 +713,9 @@ def stays_blocked(seconds=12):
         else:
             since = None
             if "GrantPermissionsActivity" in in_front() and time.time() - start > 3:
-                # An old permission question, left open in front of the app. Answer it.
+                # An old permission question, left open in front of the app. Answer it, and
+                # allow time for that: the app behind it must then be covered.
+                asked = True
                 box = box_of(r'resource-id="[^"]*permission_deny[^"]*"')
                 if box:
                     shell(f"input tap {(box[0] + box[2]) // 2} {(box[1] + box[3]) // 2}")
