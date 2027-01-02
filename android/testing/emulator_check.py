@@ -702,48 +702,86 @@ def store():
     page("blocked")
 
 
+def stays_blocked(seconds=12):
+    """Seconds until the Ciúnas screen is up and stays up, or None if it never does."""
+    start, since = time.time(), None
+    while time.time() - start < seconds:
+        if blocked_screen():
+            since = since or time.time()
+            if time.time() - since > 1.5:
+                return since - start
+        else:
+            since = None
+            if "GrantPermissionsActivity" in in_front() and time.time() - start > 3:
+                # An old permission question, left open in front of the app. Answer it.
+                box = box_of(r'resource-id="[^"]*permission_deny[^"]*"')
+                if box:
+                    shell(f"input tap {(box[0] + box[2]) // 2} {(box[1] + box[3]) // 2}")
+        time.sleep(0.1)
+    return None
+
+
+def installed_apps():
+    installed = shell("pm list packages")
+    return [target] + [a for a in ("com.google.android.youtube", "com.android.chrome", "com.google.android.apps.photos",
+                                   "com.google.android.calendar", "com.google.android.deskclock", "com.android.deskclock")
+                       if f"package:{a}\n" in installed]
+
+
+def try_opening(app, how, results):
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(1.5)
+    if how == "cold":
+        shell(f"am force-stop {app}")
+    elif how == "first time":
+        shell(f"pm clear {app}")
+    open_app(app)
+    took = stays_blocked()
+    results.append(took)
+    if took is not None:
+        return
+    print("MISSED", app, how, "in front:", in_front(), "phone time:", phone_time())
+    print("\n".join("    " + e.strip()[:170] for e in shell("dumpsys usagestats | grep -E 'type=ACTIVITY_(RES|PAU)' | tail -6").split("\n")))
+    print(shell("logcat -d | grep -E 'START u0|UsageStats|Background activity' | tail -12"))
+
+
+def report(results):
+    times = [r for r in results if r is not None]
+    print(f"Opened {len(results)} times, slowest {max(times, default=0):.1f}s, missed {results.count(None)}")
+    assert None not in results, "a blocked app stayed open"
+
+
 def soak():
     """Opens blocked apps over and over, cold and warm, to catch a miss that only happens now and then."""
-    apps = [target] + [a for a in ("com.google.android.youtube", "com.android.chrome", "com.google.android.apps.photos",
-                                   "com.google.android.calendar", "com.google.android.deskclock", "com.android.deskclock")
-                       if f"package:{a}\n" in shell("pm list packages")]
+    apps, results = installed_apps(), []
     saved(chosenApps=apps, blockStartedAt=now() - 5 * MINUTE)
     see("Blocking is on")
-    missed, slowest, tries = [], 0, 0
     started = time.time()
     while time.time() - started < 360:
-        app = apps[tries % len(apps)]
-        how = ("cold", "warm", "first time")[tries // len(apps) % 3]
-        tries += 1
-        shell("input keyevent KEYCODE_HOME")
-        time.sleep(1.5)
-        if how == "cold":
-            shell(f"am force-stop {app}")
-        elif how == "first time":
-            shell(f"pm clear {app}")
-        open_app(app)
-        begun = time.time()
-        while time.time() - begun < 12 and not blocked_screen():
-            time.sleep(0.1)
-        took = time.time() - begun
-        if blocked_screen():
-            slowest = max(slowest, took)
-            continue
-        missed.append(f"{app} ({how})")
-        print("MISSED", app, how, "in front:", in_front(), "phone time:", phone_time())
-        events = shell("dumpsys usagestats").split("\n")
-        recent = [e.strip() for e in events if "ACTIVITY_" in e and "time=" in e][:400]
-        stamp = (phone_time() - datetime.timedelta(seconds=40)).strftime("%Y-%m-%d %H:%M:%S")
-        for e in recent:
-            when = re.search(r'time="([^"]+)"', e)
-            if when and when.group(1) >= stamp:
-                print("   ", e[:230])
-    print(f"Opened {tries} times, slowest {slowest:.1f}s, missed {len(missed)}: {missed}")
-    assert not missed, "a blocked app stayed open"
+        n = len(results)
+        try_opening(apps[n % len(apps)], ("cold", "warm", "first time")[n // len(apps) % 3], results)
+    report(results)
     ok("every blocked app was covered, every time")
 
 
-{"blocking": blocking, "timing": timing, "screens": screens, "store": store, "soak": soak}[part]()
+def clock():
+    """Changing the phone's clock must not let a blocked app through."""
+    apps, results = installed_apps(), []
+    shell("settings put global auto_time 0")
+    saved(chosenApps=apps, blockStartedAt=now() - 5 * MINUTE)
+    see("Blocking is on")
+    try_opening(apps[0], "cold", results)
+    for name, change in (("20 days on", 20 * 24 * 60), ("3 hours back", -180), ("10 minutes on", 10), ("2 minutes back", -2)):
+        before = phone_time()
+        shell(f"su 0 date {before + datetime.timedelta(minutes=change):%m%d%H%M%Y.%S}")
+        print("Clock", name, before, "->", phone_time())
+        for app in apps[:4]:
+            try_opening(app, "cold", results)
+    report(results)
+    ok("blocking holds when the clock is changed")
+
+
+{"blocking": blocking, "timing": timing, "screens": screens, "store": store, "soak": soak, "clock": clock}[part]()
 crashes = shell("logcat -d -b crash")
 assert CODE not in crashes, crashes
 print("ALL PASSED")

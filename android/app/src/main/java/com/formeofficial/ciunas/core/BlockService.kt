@@ -93,6 +93,8 @@ class BlockService : Service() {
     }
 
     private fun coverIfBlocked() {
+        // The Ciúnas screen is up. If the app opens another screen over it, cover that at once.
+        if (foreground.app == packageName) lastCovered = 0L
         val cover = when {
             foreground.app in store.chosenApps -> BlockedActivity::class.java
             foreground.isDeletingApp && store.slowDeleting && !DeletePauseActivity.isDeletingOpen() ->

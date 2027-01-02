@@ -86,6 +86,17 @@ class CoreTest {
         assertNull(foreground.app)
     }
 
+    @Test fun aPermissionQuestionBelongsToTheAppAsking() {
+        val foreground = Foreground()
+        val question = "com.android.permissioncontroller.permission.ui.GrantPermissionsActivity"
+        foreground.apply(Event.ACTIVITY_RESUMED, "chat", "Main")
+        foreground.apply(Event.ACTIVITY_PAUSED, "chat", "Main")
+        foreground.apply(Event.ACTIVITY_RESUMED, "permissions", question)
+        assertEquals("chat", foreground.app)
+        foreground.apply(Event.ACTIVITY_PAUSED, "permissions", question)
+        assertNull(foreground.app)
+    }
+
     @Test fun forgetsTheOpenAppOnRestart() {
         val foreground = Foreground()
         foreground.apply(Event.ACTIVITY_RESUMED, "chat", "Main")
