@@ -32,8 +32,8 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build, test and check for mistakes
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease bundleRelease --continue
+      - name: Build
+        run: ./gradlew assembleDebug assembleRelease --continue
 
       - uses: actions/upload-artifact@v4
         with:
@@ -45,6 +45,23 @@ jobs:
         with:
           name: release-check
           path: android/app/build/outputs/apk/release/app-release.apk
+
+  # Runs beside the build, to finish sooner.
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test and check for mistakes
+        run: ./gradlew testDebugUnitTest lintDebug bundleRelease --continue
 
       - uses: actions/upload-artifact@v4
         if: failure()
