@@ -80,3 +80,10 @@ jobs:
         with:
           name: screenshots-${{ matrix.api }}
           path: screenshots
+
+      # A small picture of every screen in the log, for looking at without downloading.
+      - name: Picture sheet
+        if: always() && matrix.api == 36
+        run: |
+          pip install --quiet pillow
+          python3 android/testing/picture_sheet.py screenshots

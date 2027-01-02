@@ -40,7 +40,7 @@ private const val STEPS = 4
 
 /** What one setup page says. */
 private class Step(
-    @DrawableRes val icon: Int,
+    @param:DrawableRes val icon: Int,
     val title: String,
     val text: String,
     val note: String,

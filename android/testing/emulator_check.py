@@ -194,11 +194,13 @@ ok("other apps still open")
 
 # 4. Ways round it.
 shell("input keyevent KEYCODE_HOME")
-shell(f"am kill {APP}")
-time.sleep(2)
+pid = shell(f"pidof {APP}").strip()
+shell(f"run-as {APP} kill -9 {pid}")
+back = wait_for("Ciúnas to come back after being killed",
+                lambda: shell(f"pidof {APP}").strip() not in ("", pid), 60)
 open_app(target)
-wait_for("the blocked screen after Android closes Ciúnas", blocked_screen, 10)
-ok("still blocks with Ciúnas closed")
+wait_for("the blocked screen after Ciúnas was killed", blocked_screen, 10)
+ok(f"killed, Ciúnas comes back by itself in {back:.0f}s and still blocks")
 shell("input keyevent KEYCODE_HOME; input keyevent KEYCODE_SLEEP")
 time.sleep(4)
 shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
