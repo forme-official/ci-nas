@@ -37,6 +37,7 @@ class BlockService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val foreground = Foreground()
     private val newEvents = NewEvents()
+    private val probe = NewEvents()
     private lateinit var store: Store
     private lateinit var usage: UsageStatsManager
     private lateinit var power: PowerManager
@@ -132,6 +133,13 @@ class BlockService : Service() {
             // The clock was moved, so the phone may be putting the wrong time on
             // events. Look there too. Android won't read from a time still to come.
             events += eventsBetween(minOf(readUpTo + shift - OVERLAP, now), now + shift + OVERLAP)
+        }
+        // TEMPORARY, test builds only.
+        val wide = eventsBetween(now - 30L * 86_400_000, now + 90L * 86_400_000)
+        val fresh = probe.of(wide) { "${it.timeStamp} ${it.eventType} ${it.className}" }
+        Log.w("PROBE", "shift=$shift wide=${wide.size} new=${fresh.size} open=${foreground.app}")
+        fresh.takeLast(6).filter { it.eventType in 1..2 }.forEach {
+            Log.w("PROBE", "  off by ${it.timeStamp - now} ms: ${it.eventType} ${it.className?.substringAfterLast('.')}")
         }
         newEvents.of(events) { "${it.timeStamp} ${it.eventType} ${it.packageName} ${it.className}" }
             .forEach { foreground.apply(it.eventType, it.packageName, it.className) }
