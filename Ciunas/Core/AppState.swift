@@ -123,6 +123,8 @@ final class AppState: ObservableObject {
       UserDefaults.standard.data(forKey: Keys.scheduleTimes)
       .flatMap { try? JSONDecoder().decode(Schedule.Times.self, from: $0) } ?? Schedule.Times()
     pairedTags = PairedTags.load()
+    BlockControl.reconcile(
+      screenTimeOff: AuthorizationCenter.shared.authorizationStatus != .approved)
     Schedule.startIfDue()
     isBlocking = BlockControl.isBlocking()
     screenTimeAllowed = AuthorizationCenter.shared.authorizationStatus == .approved
@@ -174,6 +176,8 @@ final class AppState: ObservableObject {
 
   /// Called whenever the app comes to the front.
   func refresh() {
+    BlockControl.reconcile(
+      screenTimeOff: AuthorizationCenter.shared.authorizationStatus != .approved)
     Schedule.startIfDue()
     isBlocking = BlockControl.isBlocking()
     readBlockState()

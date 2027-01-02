@@ -42,6 +42,8 @@ enum BlockControl {
   private static let stateKey = "blockState"
   private static let timerActivity = DeviceActivityName("ciunas.timer")
   private static let breakActivity = DeviceActivityName("ciunas.break")
+  /// Starts when the break ends. A second wake-up, in case iOS misses the first.
+  private static let backActivity = DeviceActivityName("ciunas.back")
   private static let blocker = Blocker()
 
   private static var shared: UserDefaults {
@@ -66,9 +68,13 @@ enum BlockControl {
 
   // MARK: - Questions
 
+  static func isEndOfBreak(_ name: DeviceActivityName) -> Bool { name == backActivity }
+
   /// On, including during a break.
   static func isBlocking(now: Date = Date()) -> Bool {
-    blocker.isBlocking || isOnBreak(now: now)
+    if blocker.isBlocking { return true }
+    let current = state
+    return current.isOn && (current.endsAt ?? .distantFuture) > now
   }
 
   static func isOnBreak(now: Date = Date()) -> Bool {
@@ -88,7 +94,7 @@ enum BlockControl {
     now: Date = Date()
   ) throws {
     let center = DeviceActivityCenter()
-    center.stopMonitoring([timerActivity, breakActivity])
+    center.stopMonitoring([timerActivity, breakActivity, backActivity])
     if let endsAt {
       try monitor(timerActivity, from: now, until: endsAt)
     }
@@ -129,7 +135,7 @@ enum BlockControl {
 
   /// Ends the block completely: with the key, an emergency unblock, or the timer.
   static func stop(at date: Date = Date()) {
-    DeviceActivityCenter().stopMonitoring([timerActivity, breakActivity])
+    DeviceActivityCenter().stopMonitoring([timerActivity, breakActivity, backActivity])
     blocker.stop()
 
     var next = state
@@ -152,10 +158,13 @@ enum BlockControl {
 
     let end = now.addingTimeInterval(Double(minutes) * 60)
     try monitor(breakActivity, from: now, until: end)
-    blocker.pause()
+    try? monitor(
+      backActivity, from: end, until: end.addingTimeInterval(Double(shortestMinutes) * 60))
 
+    // Saved before the apps open, so nothing can mistake the break for the end of the block.
     next.breakEndsAt = end
     state = next
+    blocker.pause()
   }
 
   /// Puts things right: ends a block whose timer has run out, and brings
@@ -163,7 +172,10 @@ enum BlockControl {
   ///
   /// - Parameter early: how many seconds early an end still counts. iOS can
   ///   wake the extension a little before the exact second.
-  static func reconcile(now: Date = Date(), early: TimeInterval = 0) {
+  /// - Parameter screenTimeOff: true if the app knows Ciúnas has lost its Screen Time access.
+  static func reconcile(
+    now: Date = Date(), early: TimeInterval = 0, screenTimeOff: Bool = false
+  ) {
     var current = state
     guard current.isOn else { return }
     let due = now.addingTimeInterval(early)
@@ -175,16 +187,23 @@ enum BlockControl {
 
     if let breakEnd = current.breakEndsAt {
       guard breakEnd <= due else { return }  // Still on a break.
+      // Block again first. Only then is the break marked as over: the app and the
+      // extension can both be here at once, and neither may see a gap between the two.
+      blocker.start(selection: current.selection, stopAppDeletion: current.stopAppDeletion)
       current.breakEndsAt = nil
       state = current
-      DeviceActivityCenter().stopMonitoring([breakActivity])
-      blocker.start(selection: current.selection, stopAppDeletion: current.stopAppDeletion)
+      DeviceActivityCenter().stopMonitoring([breakActivity, backActivity])
+      return
     }
 
-    // No shield and no break means blocking was removed outside Ciúnas,
-    // for example by turning off Screen Time access.
     if !blocker.isBlocking {
-      stop(at: now)
+      if screenTimeOff {
+        // Blocking was removed outside Ciúnas, by turning off Screen Time access.
+        stop(at: now)
+      } else {
+        // It should be on, so put it back. Never treat this as the end of the block.
+        blocker.start(selection: current.selection, stopAppDeletion: current.stopAppDeletion)
+      }
     }
   }
 

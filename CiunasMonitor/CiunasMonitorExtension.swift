@@ -11,6 +11,9 @@ class CiunasMonitorExtension: DeviceActivityMonitor {
     if Schedule.isOurs(activity) {
       Schedule.startIfDue()
       WidgetCenter.shared.reloadAllTimelines()
+    } else if BlockControl.isEndOfBreak(activity) {
+      BlockControl.reconcile(early: 60)
+      WidgetCenter.shared.reloadAllTimelines()
     }
   }
 
