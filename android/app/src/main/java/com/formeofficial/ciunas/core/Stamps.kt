@@ -82,7 +82,7 @@ object StampCards {
         }))
     }).toString()
 
-    fun decode(text: String?): List<StampCard> = JSONArray(text ?: return emptyList()).objects().map { card ->
+    fun decode(text: String?): List<StampCard> = if (text == null) emptyList() else JSONArray(text).objects().map { card ->
         StampCard(
             month = card.getString("month"),
             stamps = card.getJSONArray("stamps").objects().map {

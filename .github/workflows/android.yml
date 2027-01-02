@@ -7,6 +7,7 @@ on:
   push:
     paths:
       - "android/**"
+      - "Ciunas/Resources/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -32,12 +33,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build, test and check for mistakes
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --continue
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease bundleRelease --continue
 
       - uses: actions/upload-artifact@v4
         with:
           name: ciunas-android-test
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      # Only for the checks below. Signed for testing, so the Play Store refuses it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-check
+          path: android/app/build/outputs/apk/release/app-release.apk
 
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -58,6 +65,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ciunas-android-test
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-check
 
       - name: Let the virtual phone run at full speed
         run: |
@@ -73,7 +83,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 android/testing/emulator_check.py app-debug.apk screenshots
+          script: python3 android/testing/emulator_check.py app-debug.apk screenshots app-release.apk
 
       - uses: actions/upload-artifact@v4
         if: always()
