@@ -51,6 +51,9 @@ def wait_for(what, test, seconds=15):
             return time.time() - start
         time.sleep(0.1)
     shot("failed")
+    print(shell(f"dumpsys activity services {APP}")[:3000])
+    print(shell(f"logcat -d -b events | grep -E 'am_(proc|kill|crash|schedule|create_service|destroy)' | grep {APP}")[-4000:])
+    print(shell("logcat -d | grep -iE 'ciunas|BlockService|Background activity start'")[-4000:])
     sys.exit(f"FAILED: {what}. In front: {in_front()}\nOn screen: {words()}\n"
              + shell("logcat -d -b crash")[-5000:] + shell("logcat -d -t 300 '*:W'")[-3000:])
 
@@ -604,7 +607,7 @@ def screens():
     see("Blocking is on")
     shell("input keyevent KEYCODE_HOME")
     open_app(target)
-    wait_for("the blocked screen in the Play Store version", lambda: in_front() == f"{APP}/{CODE}.BlockedActivity", 10)
+    wait_for("the blocked screen in the Play Store version", lambda: in_front().startswith(APP) and in_front().endswith(".BlockedActivity"), 10)
     tap("Close")
     open_app(APP)
     for _ in range(3):

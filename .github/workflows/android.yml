@@ -79,6 +79,10 @@ jobs:
         api: [30, 35, 36]
         # Parts of the check that run side by side.
         part: [blocking, timing, screens]
+        include:
+          - { api: 30, part: blocking, copy: 2 }
+          - { api: 30, part: blocking, copy: 3 }
+          - { api: 30, part: blocking, copy: 4 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -107,7 +111,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-${{ matrix.api }}-${{ matrix.part }}
+          name: screenshots-${{ matrix.api }}-${{ matrix.part }}${{ matrix.copy }}
           path: screenshots
 
       # A small picture of every screen in the log, for looking at without downloading.

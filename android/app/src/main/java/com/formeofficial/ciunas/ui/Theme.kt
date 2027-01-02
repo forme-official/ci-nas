@@ -103,6 +103,12 @@ fun CiunasTheme(content: @Composable () -> Unit) {
             surfaceContainer = Look.card,
             surfaceContainerLow = Look.card,
             surfaceContainerHigh = Look.card,
+            surfaceContainerHighest = Look.tile,
+            // The chosen parts of Android's clock.
+            primaryContainer = Look.mint,
+            onPrimaryContainer = Look.onMint,
+            tertiaryContainer = Look.mint,
+            onTertiaryContainer = Look.onMint,
             outline = Look.border,
             outlineVariant = Look.border,
         ),
