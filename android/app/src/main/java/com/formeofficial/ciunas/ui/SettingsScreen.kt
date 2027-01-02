@@ -1,20 +1,21 @@
 package com.formeofficial.ciunas.ui
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -33,13 +34,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import com.formeofficial.ciunas.AppState
 import com.formeofficial.ciunas.BuildConfig
 import com.formeofficial.ciunas.Notice
 import com.formeofficial.ciunas.R
+import com.formeofficial.ciunas.core.EmergencyUnblocks
 import com.formeofficial.ciunas.core.PairedTag
+import com.formeofficial.ciunas.core.Reminders
 
-/** Settings tab. Apps and Ciúnas are locked while blocking, so they can't be used to get round it. */
+/** Settings tab. Most of it is locked while blocking, so it can't be used to get round it. */
 @Composable
 fun SettingsScreen(
     state: AppState,
@@ -47,9 +51,14 @@ fun SettingsScreen(
     openApps: () -> Unit,
     openTags: () -> Unit,
     openAbout: () -> Unit,
+    openSchedule: () -> Unit,
+    openVideo: () -> Unit,
 ) {
     val locked = state.isBlocking
     val context = LocalContext.current
+    var choosing by remember { mutableStateOf<Choosing?>(null) }
+    var confirmFreeOff by remember { mutableStateOf(false) }
+    val turnOnReminders = rememberReminderStarter(state)
     // A tap on a locked box says why nothing happens.
     fun unlessLocked(action: () -> Unit) {
         if (locked) state.notice = Notice("Settings", "Locked while blocking is on.") else action()
@@ -65,7 +74,7 @@ fun SettingsScreen(
             ) {
                 Text(
                     if (!state.canSeeOpenApp) {
-                        "Ciúnas needs usage access to see when a blocked app is opened. It checks only while blocking is on, and never saves or sends it."
+                        "Ciúnas needs usage access to see when a blocked app is opened. It never saves or sends this."
                     } else {
                         "Ciúnas needs to display over other apps, so it can cover the blocked ones."
                     },
@@ -108,6 +117,72 @@ fun SettingsScreen(
                 action = if (state.hasPairedTag) "Manage" else "Pair",
                 enabled = !locked,
             )
+            HorizontalDivider(color = Look.border)
+            SettingsRow(
+                R.drawable.ic_break,
+                "Breaks",
+                if (locked) "Locked while blocking" else breakLabel(state.breakMinutes, " each"),
+                onClick = { unlessLocked { choosing = Choosing.Break } },
+                help = "Lets you take a short break while blocking is on. Your apps open for the time set here, then blocking comes back by itself, even if Ciúnas is closed. Choose Off to have no breaks.",
+                action = "Change",
+                enabled = !locked,
+            )
+            HorizontalDivider(color = Look.border)
+            SwitchRow(
+                R.drawable.ic_shield,
+                "Slow down deleting",
+                "A one-minute wait to delete an app while blocking is on",
+                help = "Without this, you could delete Ciúnas in a second to get your apps back. With it on, you have to wait a minute before deleting any app while blocking is on. Android does not let an app stop itself being deleted, so this gives you time to think instead.",
+                on = state.slowDeleting,
+                enabled = !locked,
+                recommended = true,
+            ) { unlessLocked { state.setSlowDeleting(!state.slowDeleting) } }
+            HorizontalDivider(color = Look.border)
+            SwitchRow(
+                R.drawable.ic_lifebuoy,
+                "Free unblocks",
+                when {
+                    locked -> "Locked while blocking"
+                    state.freeUnblocksOn -> "On. Turning this off is not recommended"
+                    else -> "Off. You can still buy one"
+                },
+                help = "Emergency unblock stops blocking without your Ciúnas, and you get ${EmergencyUnblocks.FREE_PER_MONTH} free each month. Turn this off and you have to buy each one instead. We don't recommend turning it off.",
+                on = state.freeUnblocksOn,
+                enabled = !locked,
+            ) {
+                // Turning it off asks first. Turning it back on doesn't.
+                unlessLocked { if (state.freeUnblocksOn) confirmFreeOff = true else state.setFreeUnblocks(true) }
+            }
+        }
+
+        ScheduleBox(state, openSchedule, openVideo)
+
+        Column(Modifier.card()) {
+            SwitchRow(
+                R.drawable.ic_bell,
+                "Reminders",
+                if (state.remindersOn) "On. Once a day" else "Off",
+                help = "Sends one reminder a day when you've spent the set time on the apps you chose to block. Its buttons remind you again later. To do this, Ciúnas adds up today's time on those apps from your phone's own record. It never saves or sends it.",
+                on = state.remindersOn,
+                enabled = state.canSeeOpenApp,
+            ) {
+                when {
+                    !state.canSeeOpenApp -> {}
+                    state.remindersOn -> state.turnOffReminders()
+                    else -> turnOnReminders()
+                }
+            }
+            if (state.remindersOn) {
+                HorizontalDivider(color = Look.border)
+                SettingsRow(
+                    R.drawable.ic_clock,
+                    "Remind me after",
+                    if (state.chosenApps.isEmpty()) "Choose apps first" else "${Reminders.label(state.reminderMinutes)} a day",
+                    onClick = { choosing = Choosing.Reminder },
+                    help = "How long you can spend on your chosen apps in a day before Ciúnas reminds you. It can come a few minutes late, to save battery.",
+                    action = "Change",
+                )
+            }
         }
 
         Column(Modifier.card()) {
@@ -117,6 +192,108 @@ fun SettingsScreen(
         }
 
         Text("Nothing leaves your phone. No account. No tracking.", style = Look.small)
+    }
+
+    when (choosing) {
+        Choosing.Break -> ChoicePopup(
+            "Break length", listOf(0, 15, 30, 60), state.breakMinutes, { breakLabel(it) }, state::setBreak,
+        ) { choosing = null }
+        Choosing.Reminder -> ChoicePopup(
+            "Remind me after", Reminders.choices, state.reminderMinutes, Reminders::label, state::setReminder,
+        ) { choosing = null }
+        null -> {}
+    }
+
+    if (confirmFreeOff) {
+        Popup(
+            "Turn off free unblocks?",
+            "This is not recommended. If your Ciúnas is lost, broken or out of reach while blocking is on, you will have to buy an emergency unblock. You can't turn free ones back on until blocking stops.",
+            confirm = "Turn off anyway",
+            onConfirm = { state.setFreeUnblocks(false) },
+            onClose = { confirmFreeOff = false },
+            cancel = "Keep on",
+        )
+    }
+}
+
+private enum class Choosing { Break, Reminder }
+
+private fun breakLabel(minutes: Int, each: String = "") = if (minutes == 0) "Off" else "$minutes minutes$each"
+
+@Composable
+private fun ScheduleBox(state: AppState, openSchedule: () -> Unit, openVideo: () -> Unit) {
+    val context = LocalContext.current
+    val running = state.scheduleRunning
+    fun tapped() {
+        val missing = state.missingStep
+        when {
+            running -> state.notice = Notice("Schedule", "Locked while a schedule is running.")
+            state.scheduleOn -> openSchedule()
+            !state.hasPairedTag -> state.notice = Notice("Schedule", "Pair your Ciúnas first.")
+            missing != null -> state.notice = Notice("Not ready yet", missing)
+            else -> openSchedule()
+        }
+    }
+    Column(Modifier.card()) {
+        SwitchRow(
+            R.drawable.ic_calendar,
+            "Schedule",
+            when {
+                !state.scheduleOn -> "Off"
+                state.chosenApps.isEmpty() -> "Choose apps first"
+                else -> state.scheduleTimes.let {
+                    "${clock(context, it.start)} to ${clock(context, it.end)}, ${daysText(it.days)}"
+                }
+            },
+            help = "Schedule starts blocking for you at the times you choose, so you don't have to remember. It ends by itself at your end time, or sooner if you tap your Ciúnas.",
+            on = state.scheduleOn,
+            enabled = !running,
+            helpExtra = "Watch again" to openVideo,
+        ) { if (state.scheduleOn && !running) state.turnOffSchedule() else tapped() }
+        if (state.scheduleOn) {
+            HorizontalDivider(color = Look.border)
+            SettingsRow(
+                R.drawable.ic_clock,
+                "Times and days",
+                if (running) "Locked while a schedule is running" else "When blocking starts and ends",
+                onClick = ::tapped,
+                help = "Pick when blocking starts, when it ends, and on which days.",
+                action = "Change",
+                enabled = !running,
+            )
+            if (!state.canStartOnTime) {
+                HorizontalDivider(color = Look.border)
+                SettingsRow(
+                    R.drawable.ic_info,
+                    "May start late",
+                    "Android has not allowed Ciúnas to start on time",
+                    onClick = state::askToStartOnTime,
+                    action = "Fix it",
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Turns reminders on, asking to send notifications first if Android needs it.
+ * This is the only time Ciúnas asks. [then] runs whatever the answer was.
+ */
+@Composable
+fun rememberReminderStarter(state: AppState, then: () -> Unit = {}): () -> Unit {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) state.turnOnReminders() else state.notificationsRefused()
+        then()
+    }
+    return {
+        val allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (!allowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            if (allowed) state.turnOnReminders() else state.notificationsRefused()
+            then()
+        }
     }
 }
 
@@ -219,7 +396,7 @@ fun AboutScreen(modifier: Modifier, onBack: () -> Unit) {
         PageTitle("About Ciúnas", onBack)
         Section("Privacy") {
             Text(
-                "Ciúnas collects nothing. There is no account, no tracking and no advertising, and the app has no internet access. Your choices stay on this phone. While blocking is on, Ciúnas checks which app is open so it can block the ones you chose. It never saves or sends this.",
+                "Ciúnas collects nothing. There is no account, no tracking and no advertising, and the app has no internet access. Your choices stay on this phone. While blocking is on, Ciúnas checks which app is open so it can block the ones you chose. If you turn reminders on, it adds up today's time on those apps from your phone's own record. It never saves or sends any of this. Your block start and stop times are kept on this phone for Activity. If you buy an emergency unblock, Google Play takes the payment and Ciúnas never sees your details.",
                 style = Look.body,
             )
         }
@@ -238,6 +415,11 @@ fun AboutScreen(modifier: Modifier, onBack: () -> Unit) {
                 style = Look.body,
             )
             Text(FOQOS_LICENCE, style = Look.small, color = Look.muted)
+            Text(
+                "The stamps use two typefaces under the SIL Open Font License: Uncial Antiqua, copyright 2011 Brian J. Bonislawsky DBA Astigmatic, and EB Garamond, copyright 2017 The EB Garamond Project Authors.",
+                style = Look.small,
+                color = Look.muted,
+            )
         }
         Row(Modifier.fillMaxWidth().card().padding(18.dp)) {
             Text("Version", style = Look.body, color = Look.text, modifier = Modifier.weight(1f))
@@ -258,17 +440,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
     }
 }
 
-@Composable
-private fun ScrollPage(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        content = content,
-    )
-}
-
-private const val SUPPORT_EMAIL = "forme.ie@outlook.ie"
+const val SUPPORT_EMAIL = "forme.ie@outlook.ie"
 
 /** The MIT licence requires this notice to ship with the app. */
 private const val FOQOS_LICENCE =

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ciúnas</string>
+    <string name="widget_name">Stamp card</string>
+    <string name="widget_note">Tap to open Ciúnas</string>
+    <string name="widget_description">Your stamps for the month, and how close today\'s is.</string>
     <color name="background">#0F1412</color>
     <color name="icon_background">#111411</color>
 

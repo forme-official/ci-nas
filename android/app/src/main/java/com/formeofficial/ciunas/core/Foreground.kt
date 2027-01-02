@@ -14,6 +14,10 @@ class Foreground {
     /** The app on screen, or null if that is not known or nothing is open. */
     val app: String? get() = screen?.first
 
+    /** True while Android asks "Do you want to uninstall this app?". */
+    val isDeletingApp: Boolean
+        get() = screen?.second?.substringAfterLast('.')?.contains("uninstall", ignoreCase = true) == true
+
     @Suppress("DEPRECATION") // The old names, which older Android versions report.
     fun apply(type: Int, app: String?, screenName: String?) {
         when (type) {

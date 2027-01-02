@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -17,16 +16,22 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.text.format.DateFormat
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.formeofficial.ciunas.BlockedActivity
+import com.formeofficial.ciunas.DeletePauseActivity
 import com.formeofficial.ciunas.MainActivity
 import com.formeofficial.ciunas.R
+import com.formeofficial.ciunas.widget.StampWidget
+import java.util.Date
 
 /**
  * Runs only while blocking is on. A few times a second it checks which app is
- * open, and puts the Ciúnas screen over it if it is a blocked one.
+ * open, and puts the Ciúnas screen over it if it is a blocked one. It also ends
+ * the block when its timer runs out, and brings it back after a break.
  */
 class BlockService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -38,16 +43,24 @@ class BlockService : Service() {
     /** Usage events up to here have been read. */
     private var readUpTo = 0L
     private var lastCovered = 0L
+    private var widgetUpdated = 0L
 
     private val check = object : Runnable {
         override fun run() {
-            if (!store.isBlocking) {
+            BlockControl.reconcile(this@BlockService)
+            val block = store.block
+            if (!block.isOn) {
                 stopSelf()
                 return
             }
             val screenOn = power.isInteractive
-            if (screenOn) coverIfBlocked()
-            handler.postDelayed(this, if (screenOn) CHECK_EVERY else CHECK_SCREEN_OFF)
+            val onBreak = block.isOnBreak(System.currentTimeMillis())
+            if (screenOn) {
+                readEvents()
+                if (!onBreak) coverIfBlocked()
+                updateWidget()
+            }
+            handler.postDelayed(this, if (screenOn && !onBreak) CHECK_EVERY else CHECK_SLOWLY)
         }
     }
 
@@ -80,15 +93,28 @@ class BlockService : Service() {
     }
 
     private fun coverIfBlocked() {
-        readEvents()
+        val cover = when {
+            foreground.app in store.chosenApps -> BlockedActivity::class.java
+            foreground.isDeletingApp && store.slowDeleting && !DeletePauseActivity.isDeletingOpen() ->
+                DeletePauseActivity::class.java
+            else -> return
+        }
         val now = SystemClock.elapsedRealtime()
-        if (foreground.app !in store.chosenApps || now - lastCovered < COVER_AGAIN) return
+        if (now - lastCovered < COVER_AGAIN) return
         lastCovered = now
         startActivity(
-            Intent(this, BlockedActivity::class.java).addFlags(
+            Intent(this, cover).addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION
             )
         )
+    }
+
+    /** Keeps "25 min to your next stamp" counting down. */
+    private fun updateWidget() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - widgetUpdated < WIDGET_EVERY) return
+        widgetUpdated = now
+        StampWidget.update(this)
     }
 
     private fun readEvents() {
@@ -112,10 +138,19 @@ class BlockService : Service() {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
+        val block = store.block
+        fun time(at: Long) = DateFormat.getTimeFormat(this).format(Date(at))
+        val (title, text) = when {
+            block.isOnBreak(System.currentTimeMillis()) ->
+                "On a break" to "Blocking comes back at ${time(block.breakEndsAt)}."
+            block.endsAt > 0 ->
+                "Blocking is on" to "Ends by itself at ${time(block.endsAt)}, or tap your Ciúnas."
+            else -> "Blocking is on" to "Tap your Ciúnas to stop."
+        }
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_lock)
-            .setContentTitle("Blocking is on")
-            .setContentText("Tap your Ciúnas to stop.")
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)
@@ -126,29 +161,26 @@ class BlockService : Service() {
         private const val CHANNEL = "blocking"
         private const val NOTIFICATION = 1
         private const val CHECK_EVERY = 300L
-        private const val CHECK_SCREEN_OFF = 1_000L
+        private const val CHECK_SLOWLY = 1_000L
+        private const val WIDGET_EVERY = 5 * 60 * 1_000L
         private const val COVER_AGAIN = 800L
         private const val OVERLAP = 2_000L
         /** On starting, how far back to look for the app that is open now. */
         private const val LOOK_BACK = 60 * 60 * 1_000L
 
-        /** Starts it if blocking is on. Safe to call at any time the app is open. */
+        /** Starts or updates it if blocking is on, and stops it if not. */
         fun sync(context: Context) {
             val service = Intent(context, BlockService::class.java)
-            if (Store(context).isBlocking) {
-                ContextCompat.startForegroundService(context, service)
-            } else {
+            if (!Store(context).block.isOn) {
                 context.stopService(service)
+                return
             }
-        }
-    }
-}
-
-/** Carries on blocking after the phone restarts or Ciúnas is updated. */
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> BlockService.sync(context)
+            try {
+                ContextCompat.startForegroundService(context, service)
+            } catch (error: IllegalStateException) {
+                // Android would not allow it from the background. It starts when Ciúnas is next opened.
+                Log.w("Ciunas", "Blocking could not start yet", error)
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.formeofficial.ciunas.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -41,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -132,7 +134,7 @@ fun MainButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
 
 /** Outlined mint button, used for "Tap Ciúnas to stop". */
 @Composable
-fun OutlineButton(text: String, @DrawableRes icon: Int, onClick: () -> Unit) {
+fun OutlineButton(text: String, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
     val touches = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
@@ -141,15 +143,22 @@ fun OutlineButton(text: String, @DrawableRes icon: Int, onClick: () -> Unit) {
         interactionSource = touches,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).pressIn(touches),
     ) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
-        Text(text, style = buttonText, modifier = Modifier.padding(start = 10.dp))
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(24.dp))
+        }
+        Text(text, style = buttonText)
     }
 }
 
 /** Text-only mint button. */
 @Composable
-fun LinkButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) {
+fun LinkButton(
+    text: String,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp)) {
         Text(text, style = Look.detail, color = Look.mint, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -187,9 +196,20 @@ fun SpreadPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
     }
 }
 
-/** The small ? button. Tapping it shows a short explanation. */
+/** A page of boxes that scrolls. */
 @Composable
-fun HelpButton(title: String, text: String) {
+fun ScrollPage(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content,
+    )
+}
+
+/** The small ? button. Tapping it shows a short explanation, maybe with a second button. */
+@Composable
+fun HelpButton(title: String, text: String, extra: Pair<String, () -> Unit>? = null) {
     var shown by remember { mutableStateOf(false) }
     IconButton(onClick = { shown = true }) {
         Icon(
@@ -199,7 +219,12 @@ fun HelpButton(title: String, text: String) {
             modifier = Modifier.size(22.dp),
         )
     }
-    if (shown) Popup(title, text, confirm = "OK", onConfirm = {}, onClose = { shown = false })
+    if (shown) {
+        Popup(
+            title, text, confirm = "OK", onConfirm = {}, onClose = { shown = false },
+            cancel = extra?.first, onCancel = extra?.second ?: {},
+        )
+    }
 }
 
 /** A popup with one or two buttons. Either one closes it. */
@@ -211,13 +236,14 @@ fun Popup(
     onConfirm: () -> Unit,
     onClose: () -> Unit,
     cancel: String? = null,
+    onCancel: () -> Unit = {},
     extra: @Composable () -> Unit = {},
 ) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(title, style = Look.rowTitle, fontSize = 20.sp) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(text, style = Look.detail, color = Look.secondary)
                 extra()
             }
@@ -228,7 +254,14 @@ fun Popup(
                 onConfirm()
             }) { Text(confirm) }
         },
-        dismissButton = cancel?.let { { TextButton(onClick = onClose) { Text(it) } } },
+        dismissButton = cancel?.let {
+            {
+                TextButton(onClick = {
+                    onClose()
+                    onCancel()
+                }) { Text(it) }
+            }
+        },
     )
 }
 
@@ -322,7 +355,7 @@ fun MadeByForme(modifier: Modifier = Modifier, after: String? = null) {
  * stays still if animations are switched off in Android's settings.
  */
 @Composable
-fun LockCircle(isOn: Boolean) {
+fun LockCircle(isOn: Boolean, pulses: Boolean) {
     val closed by animateFloatAsState(if (isOn) 1f else 0f, tween(400), label = "lock")
     val fill by animateColorAsState(if (isOn) Look.mint else Look.card, tween(400), label = "fill")
     val ring by animateColorAsState(if (isOn) Look.ring else Look.border, tween(400), label = "ring")
@@ -331,7 +364,7 @@ fun LockCircle(isOn: Boolean) {
         0f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "pulse"
     )
     Canvas(Modifier.size(180.dp)) {
-        val grow = if (isOn) 0f else pulse
+        val grow = if (pulses) pulse else 0f
         drawCircle(
             ring.copy(alpha = 1f - 0.45f * grow),
             radius = 84.dp.toPx() * (1f + 0.06f * grow),
@@ -378,3 +411,29 @@ fun InfoTile(label: String, value: String, modifier: Modifier) {
     }
 }
 
+
+/** One soft mint glow round the screen edges as blocking starts, about 1.2 seconds. */
+@Composable
+fun StartGlow(starts: Int) {
+    val glow = remember { Animatable(0f) }
+    LaunchedEffect(starts) {
+        if (starts == 0) return@LaunchedEffect
+        glow.animateTo(0.9f, tween(450))
+        glow.animateTo(0f, tween(750))
+    }
+    if (glow.value > 0f) {
+        Canvas(Modifier.fillMaxSize()) {
+            // Thin outlines that fade inwards look soft without needing blur, which older phones lack.
+            val steps = 14
+            repeat(steps) { step ->
+                val inset = step * 2.dp.toPx()
+                val strength = (1f - step / steps.toFloat()).let { it * it }
+                drawRoundRect(
+                    Look.mint.copy(alpha = glow.value * strength),
+                    Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
+                    CornerRadius((40.dp.toPx() - inset).coerceAtLeast(0f)), style = Stroke(2.5.dp.toPx()),
+                )
+            }
+        }
+    }
+}

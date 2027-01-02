@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Only in test builds: shows the widget, so it can be checked without a Home screen. -->
+        <activity
+            android:name=".WidgetPreviewActivity"
+            android:exported="true" />
+    </application>
+</manifest>

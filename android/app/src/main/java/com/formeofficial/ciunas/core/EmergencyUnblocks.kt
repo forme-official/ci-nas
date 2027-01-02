@@ -40,3 +40,16 @@ data class EmergencyUnblocks(val month: String, val used: Int) {
                 .format(DateTimeFormatter.ofPattern("d MMMM", Locale.UK))
     }
 }
+
+/** Bought emergency unblocks. They last until used. */
+data class BoughtUnblocks(
+    val left: Int,
+    /** Purchases already added, so the same one can never count twice. */
+    val added: List<String>,
+) {
+    fun add(purchase: String, count: Int): BoughtUnblocks =
+        if (purchase in added) this else BoughtUnblocks(left + count, (added + purchase).takeLast(100))
+
+    /** Null if there are none. */
+    fun useOne(): BoughtUnblocks? = if (left > 0) copy(left = left - 1) else null
+}

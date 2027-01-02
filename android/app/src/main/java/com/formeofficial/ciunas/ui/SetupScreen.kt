@@ -4,16 +4,20 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,15 +40,16 @@ import androidx.compose.ui.unit.sp
 import com.formeofficial.ciunas.AppState
 import com.formeofficial.ciunas.R
 import com.formeofficial.ciunas.core.Permissions
+import com.formeofficial.ciunas.core.Reminders
 
-private const val STEPS = 4
+private const val STEPS = 6
 
 /** What one setup page says. */
 private class Step(
     @param:DrawableRes val icon: Int,
     val title: String,
     val text: String,
-    val note: String,
+    val note: String?,
     val button: String,
     val smallPrint: String,
 )
@@ -85,17 +91,35 @@ private val pairLater = Step(
     "Pair it later",
     "When you have your Ciúnas, open Settings at the bottom right of the app. Next to Your Ciúnas, tap Pair.",
     "You can't start blocking until your Ciúnas is paired, because it is what switches your apps back on.",
-    "Finish setup",
+    "Continue",
     "Keep your Ciúnas somewhere out of reach, so the apps stay out of reach too.",
 )
 
-/** First-run setup, shown once: Welcome, then four one-setting pages. */
+private val slowDeleting = Step(
+    R.drawable.ic_shield,
+    "Slow down deleting",
+    "While blocking is on, there is a one-minute wait before any app on this phone can be deleted. This gives you time to think before deleting Ciúnas to get around the block.",
+    null,
+    "Next",
+    "You can change this, your apps and your Ciúnas later in Settings.",
+)
+private val reminder = Step(
+    R.drawable.ic_bell,
+    "A gentle reminder",
+    "Ciúnas can ask \"Ciúnas?\" once you've spent this long in a day on the apps you chose.",
+    null,
+    "Turn on reminders",
+    "Ciúnas adds up today's time on those apps from your phone's own record, and never saves or sends it. Change this any time in Settings.",
+)
+
+/** First-run setup, shown once: Welcome, then six one-setting pages. Reminders can be skipped. */
 @Composable
 fun SetupScreen(state: AppState) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var later by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val turnOnReminders = rememberReminderStarter(state, then = state::finishSetup)
 
     // Moves on by itself on coming back from Android's settings.
     LaunchedEffect(page, state.canSeeOpenApp, state.canCoverApps) {
@@ -118,7 +142,9 @@ fun SetupScreen(state: AppState) {
         1 -> seeOpenApp
         2 -> coverApps
         3 -> chooseApps
-        else -> if (later) pairLater else pairNow
+        4 -> if (later) pairLater else pairNow
+        5 -> slowDeleting
+        else -> reminder
     }
 
     SpreadPage(Modifier.safeDrawingPadding().padding(24.dp)) {
@@ -126,6 +152,23 @@ fun SetupScreen(state: AppState) {
 
         Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             if (step == null) Welcome() else StepText(page, step)
+            if (page == 5) {
+                Row(
+                    Modifier.fillMaxWidth().card(18.dp)
+                        .clickable { state.setSlowDeleting(!state.slowDeleting) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Slow down deleting apps", style = Look.rowTitle)
+                        RecommendedBadge()
+                    }
+                    CiunasSwitch("Slow down deleting apps", state.slowDeleting) {
+                        state.setSlowDeleting(!state.slowDeleting)
+                    }
+                }
+            }
+            if (page == 6) ReminderTimes(state)
         }
 
         Column(
@@ -139,12 +182,20 @@ fun SetupScreen(state: AppState) {
                     1 -> Permissions.askToSeeOpenApp(context)
                     2 -> Permissions.askToCoverApps(context)
                     3 -> picking = true
-                    else -> if (later) state.finishSetup() else state.pair(then = state::finishSetup)
+                    4 -> if (later) page = 5 else state.pair { page = 5 }
+                    5 -> page = 6
+                    else -> turnOnReminders()
+                }
+            }
+            if (page == 4) {
+                LinkButton(if (later) "Pair it now instead" else "I don't have it yet, set up later") {
+                    later = !later
                 }
             }
             if (page == STEPS) {
-                LinkButton(if (later) "Pair it now instead" else "I don't have it yet, set up later") {
-                    later = !later
+                LinkButton("Not now") {
+                    state.turnOffReminders()
+                    state.finishSetup()
                 }
             }
             Text(
@@ -168,6 +219,8 @@ private fun Welcome() {
             "Let Ciúnas cover blocked apps",
             "Choose apps to block",
             "Pair your Ciúnas",
+            "Slow down deleting",
+            "Reminders (optional)",
         ).forEachIndexed { index, name ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -198,12 +251,38 @@ private fun StepText(number: Int, step: Step) {
     )
     Text(step.title, style = Look.bigTitle)
     Text(step.text, style = Look.body)
-    Row(
+    if (step.note != null) Row(
         Modifier.fillMaxWidth().card(16.dp).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(painterResource(R.drawable.ic_info), null, tint = Look.muted, modifier = Modifier.size(20.dp))
         Text(step.note, style = Look.detail)
+    }
+}
+
+/** 30 minutes, 1 hour, 2 hours or 3 hours, side by side. */
+@Composable
+private fun ReminderTimes(state: AppState) {
+    Row(Modifier.fillMaxWidth().card(16.dp).padding(4.dp)) {
+        Reminders.choices.forEach { minutes ->
+            val on = minutes == state.reminderMinutes
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) Look.mint else Look.card)
+                    .selectable(on, role = Role.RadioButton) { state.setReminder(minutes) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    Reminders.label(minutes).replace("minutes", "min"),
+                    style = Look.detail,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (on) Look.onMint else Look.muted,
+                )
+            }
+        }
     }
 }
 

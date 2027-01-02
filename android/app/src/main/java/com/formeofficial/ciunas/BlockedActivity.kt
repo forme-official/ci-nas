@@ -1,5 +1,6 @@
 package com.formeofficial.ciunas
 
+import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -30,7 +31,8 @@ class BlockedActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (!Store(this).isBlocking) finish()
+        val block = Store(this).block.at(System.currentTimeMillis())
+        if (!block.isOn || block.isOnBreak(System.currentTimeMillis())) finish()
     }
 
     override fun onStop() {
@@ -38,11 +40,9 @@ class BlockedActivity : ComponentActivity() {
         // A fresh one, with a new message, next time.
         if (!isChangingConfigurations) finish()
     }
-
-    private fun goHome() {
-        startActivity(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }
 }
+
+/** Shows the phone's Home screen. */
+fun Activity.goHome() = startActivity(
+    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+)
