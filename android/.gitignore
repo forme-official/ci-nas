@@ -1,0 +1,10 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+# Signs test builds only, so a new one installs over the last. Never the Play Store app.
+!test-signing.keystore

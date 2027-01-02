@@ -5,6 +5,10 @@ name: Build check
 
 on:
   push:
+    # The Android app has its own check.
+    paths-ignore:
+      - "android/**"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
     inputs:
       runner:
