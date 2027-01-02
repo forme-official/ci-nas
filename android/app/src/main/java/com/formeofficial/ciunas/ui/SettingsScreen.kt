@@ -136,7 +136,7 @@ fun SettingsScreen(
                 on = state.slowDeleting,
                 enabled = !locked,
                 recommended = true,
-            ) { unlessLocked { state.setSlowDeleting(!state.slowDeleting) } }
+            ) { unlessLocked { state.changeSlowDeleting(!state.slowDeleting) } }
             HorizontalDivider(color = Look.border)
             SwitchRow(
                 R.drawable.ic_lifebuoy,
@@ -151,7 +151,7 @@ fun SettingsScreen(
                 enabled = !locked,
             ) {
                 // Turning it off asks first. Turning it back on doesn't.
-                unlessLocked { if (state.freeUnblocksOn) confirmFreeOff = true else state.setFreeUnblocks(true) }
+                unlessLocked { if (state.freeUnblocksOn) confirmFreeOff = true else state.changeFreeUnblocks(true) }
             }
         }
 
@@ -196,10 +196,10 @@ fun SettingsScreen(
 
     when (choosing) {
         Choosing.Break -> ChoicePopup(
-            "Break length", listOf(0, 15, 30, 60), state.breakMinutes, { breakLabel(it) }, state::setBreak,
+            "Break length", listOf(0, 15, 30, 60), state.breakMinutes, { breakLabel(it) }, state::changeBreak,
         ) { choosing = null }
         Choosing.Reminder -> ChoicePopup(
-            "Remind me after", Reminders.choices, state.reminderMinutes, Reminders::label, state::setReminder,
+            "Remind me after", Reminders.choices, state.reminderMinutes, Reminders::label, state::changeReminder,
         ) { choosing = null }
         null -> {}
     }
@@ -209,7 +209,7 @@ fun SettingsScreen(
             "Turn off free unblocks?",
             "This is not recommended. If your Ciúnas is lost, broken or out of reach while blocking is on, you will have to buy an emergency unblock. You can't turn free ones back on until blocking stops.",
             confirm = "Turn off anyway",
-            onConfirm = { state.setFreeUnblocks(false) },
+            onConfirm = { state.changeFreeUnblocks(false) },
             onClose = { confirmFreeOff = false },
             cancel = "Keep on",
         )

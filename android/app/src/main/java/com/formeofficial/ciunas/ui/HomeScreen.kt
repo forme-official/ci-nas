@@ -276,7 +276,7 @@ private fun TimerBox(state: AppState) {
         )
     }
     if (choosing) {
-        ChoicePopup("Ends by itself", timerChoices, state.timerMinutes, ::timerLabel, state::setTimer) { choosing = false }
+        ChoicePopup("Ends by itself", timerChoices, state.timerMinutes, ::timerLabel, state::changeTimer) { choosing = false }
     }
 }
 

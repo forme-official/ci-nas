@@ -202,24 +202,24 @@ class AppState(application: Application) : AndroidViewModel(application) {
 
     // Settings
 
-    fun setTimer(minutes: Int) {
+    fun changeTimer(minutes: Int) {
         store.timerMinutes = minutes
         timerMinutes = minutes
     }
 
-    fun setBreak(minutes: Int) {
+    fun changeBreak(minutes: Int) {
         if (isBlocking) return
         store.breakMinutes = minutes
         breakMinutes = minutes
     }
 
-    fun setSlowDeleting(on: Boolean) {
+    fun changeSlowDeleting(on: Boolean) {
         if (isBlocking) return
         store.slowDeleting = on
         slowDeleting = on
     }
 
-    fun setFreeUnblocks(on: Boolean) {
+    fun changeFreeUnblocks(on: Boolean) {
         if (isBlocking) return
         store.freeUnblocksOn = on
         freeUnblocksOn = on
@@ -276,7 +276,7 @@ class AppState(application: Application) : AndroidViewModel(application) {
         Reminders.check(context)
     }
 
-    fun setReminder(minutes: Int) {
+    fun changeReminder(minutes: Int) {
         store.remindersFrom = System.currentTimeMillis()
         store.reminderMinutes = minutes
         reminderMinutes = minutes

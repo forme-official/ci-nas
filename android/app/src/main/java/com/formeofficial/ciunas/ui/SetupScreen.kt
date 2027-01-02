@@ -155,7 +155,7 @@ fun SetupScreen(state: AppState) {
             if (page == 5) {
                 Row(
                     Modifier.fillMaxWidth().card(18.dp)
-                        .clickable { state.setSlowDeleting(!state.slowDeleting) }
+                        .clickable { state.changeSlowDeleting(!state.slowDeleting) }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -164,7 +164,7 @@ fun SetupScreen(state: AppState) {
                         RecommendedBadge()
                     }
                     CiunasSwitch("Slow down deleting apps", state.slowDeleting) {
-                        state.setSlowDeleting(!state.slowDeleting)
+                        state.changeSlowDeleting(!state.slowDeleting)
                     }
                 }
             }
@@ -272,7 +272,7 @@ private fun ReminderTimes(state: AppState) {
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (on) Look.mint else Look.card)
-                    .selectable(on, role = Role.RadioButton) { state.setReminder(minutes) },
+                    .selectable(on, role = Role.RadioButton) { state.changeReminder(minutes) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
