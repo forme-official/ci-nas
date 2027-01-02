@@ -55,8 +55,6 @@ class WakeReceiver : BroadcastReceiver() {
         val waiting = goAsync()
         thread {
             try {
-                // Notes the clock when the phone is switched on, so a later change is noticed.
-                ClockShift.now(context)
                 when (intent.action) {
                     Alarms.SCHEDULE -> Schedule.sync(context)
                     Alarms.REMINDER -> Reminders.check(context)

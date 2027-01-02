@@ -770,7 +770,6 @@ def soak():
 
 
 def clock():
-    shell("logcat -G 16M")
     """Changing the phone's clock must not let a blocked app through."""
     apps, results = installed_apps(), []
     shell("settings put global auto_time 0")
@@ -787,15 +786,15 @@ def clock():
         time.sleep(1.5)
         open_app("com.android.settings")
         time.sleep(5)
-        print("Settings:", in_front())
-    # And again when the block starts after the clock was changed.
-    saved(chosenApps=apps, blockStartedAt=now() - 5 * MINUTE)
-    see("Blocking is on")
-    for app in apps[:4]:
-        try_opening(app, "cold", results)
-    for line in shell("logcat -d -s PROBE:W").split("\n"):
-        if "off by" in line or "new=0" not in line:
-            print("P", line[6:18], line.split("PROBE")[-1][:150])
+        assert in_front().startswith("com.android.settings"), f"Settings was covered: {in_front()}"
+    # And again when the block starts after the clock was changed, forwards or a long way back.
+    for days in (0, -40):
+        shell(f"su 0 date {phone_time() + datetime.timedelta(days=days):%m%d%H%M%Y.%S}")
+        saved(chosenApps=apps, blockStartedAt=now() - 5 * MINUTE)
+        see("Blocking is on")
+        print("Block started", days, "days", phone_time())
+        for app in apps[:4]:
+            try_opening(app, "cold", results)
     report(results)
     ok("blocking holds when the clock is changed")
 

@@ -89,10 +89,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        run: [1]
+        # Android 11, 15 and 16.
+        api: [30, 35, 36]
+        # Parts of the check that run side by side.
+        part: [blocking, timing, screens]
         include:
+          # Pictures for the Play Store listing.
+          - { api: 36, part: store, run: 1 }
+          # Opens blocked apps again and again.
+          - { api: 30, part: soak, run: 1 }
+          - { api: 30, part: clock, run: 1 }
+          - { api: 35, part: soak, run: 1 }
+          - { api: 35, part: clock, run: 1 }
+          - { api: 36, part: soak, run: 1 }
           - { api: 36, part: clock, run: 1 }
           - { api: 36, part: clock, run: 2 }
-          - { api: 35, part: clock, run: 1 }
+          - { api: 36, part: clock, run: 3 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -126,7 +139,7 @@ jobs:
 
       # A small picture of every screen in the log, for looking at without downloading.
       - name: Picture sheet
-        if: always() && matrix.api == 36 && matrix.run == 1
+        if: always() && matrix.api == 36 && matrix.run == 1 && matrix.part != 'soak' && matrix.part != 'clock'
         run: |
           pip install --quiet pillow
           python3 android/testing/picture_sheet.py screenshots

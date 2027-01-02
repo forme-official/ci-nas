@@ -37,7 +37,6 @@ class BlockService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val foreground = Foreground()
     private val newEvents = NewEvents()
-    private val probe = NewEvents()
     private lateinit var store: Store
     private lateinit var usage: UsageStatsManager
     private lateinit var power: PowerManager
@@ -57,12 +56,16 @@ class BlockService : Service() {
             }
             val screenOn = power.isInteractive
             val onBreak = block.isOnBreak(System.currentTimeMillis())
+            var pause = if (screenOn && !onBreak) CHECK_EVERY else CHECK_SLOWLY
             if (screenOn) {
+                val started = SystemClock.elapsedRealtime()
                 readEvents()
+                // Normally takes a few thousandths of a second. If it is slow, check less often to save battery.
+                pause = maxOf(pause, minOf(5 * (SystemClock.elapsedRealtime() - started), CHECK_SLOWLY))
                 if (!onBreak) coverIfBlocked()
                 updateWidget()
             }
-            handler.postDelayed(this, if (screenOn && !onBreak) CHECK_EVERY else CHECK_SLOWLY)
+            handler.postDelayed(this, pause)
         }
     }
 
@@ -126,22 +129,12 @@ class BlockService : Service() {
         // The clock was moved back.
         if (readUpTo > now) readUpTo = now
         // Reads the last few seconds again each time, as a busy phone can report an
-        // app opening late.
-        val events = eventsBetween(readUpTo - OVERLAP, now).toMutableList()
-        val shift = ClockShift.now(this)
-        if (shift != 0L) {
-            // The clock was moved, so the phone may be putting the wrong time on
-            // events. Look there too. Android won't read from a time still to come.
-            events += eventsBetween(minOf(readUpTo + shift - OVERLAP, now), now + shift + OVERLAP)
-        }
-        // TEMPORARY, test builds only.
-        val wide = eventsBetween(now - 30L * 86_400_000, now + 90L * 86_400_000)
-        val fresh = probe.of(wide) { "${it.timeStamp} ${it.eventType} ${it.className}" }
-        Log.w("PROBE", "shift=$shift wide=${wide.size} new=${fresh.size} open=${foreground.app}")
-        fresh.takeLast(6).filter { it.eventType in 1..2 }.forEach {
-            Log.w("PROBE", "  off by ${it.timeStamp - now} ms: ${it.eventType} ${it.className?.substringAfterLast('.')}")
-        }
+        // app opening late. Reads far ahead too: after the clock is changed, Android 16
+        // can file today under a later date, and then returns nothing for "up to now".
+        val events = eventsBetween(readUpTo - OVERLAP, now + FAR_AHEAD)
         newEvents.of(events) { "${it.timeStamp} ${it.eventType} ${it.packageName} ${it.className}" }
+            // Old events can be given a later date as well. They must not count as the newest.
+            .sortedByDescending { it.timeStamp > now + OVERLAP }
             .forEach { foreground.apply(it.eventType, it.packageName, it.className) }
         readUpTo = now
     }
@@ -188,6 +181,7 @@ class BlockService : Service() {
         private const val WIDGET_EVERY = 5 * 60 * 1_000L
         private const val COVER_AGAIN = 800L
         private const val OVERLAP = 15_000L
+        private const val FAR_AHEAD = 50L * 365 * 24 * 60 * 60 * 1_000
         /** On starting, how far back to look for the app that is open now. */
         private const val LOOK_BACK = 60 * 60 * 1_000L
 
