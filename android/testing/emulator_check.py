@@ -702,7 +702,48 @@ def store():
     page("blocked")
 
 
-{"blocking": blocking, "timing": timing, "screens": screens, "store": store}[part]()
+def soak():
+    """Opens blocked apps over and over, cold and warm, to catch a miss that only happens now and then."""
+    apps = [target] + [a for a in ("com.google.android.youtube", "com.android.chrome", "com.google.android.apps.photos",
+                                   "com.google.android.calendar", "com.google.android.deskclock", "com.android.deskclock")
+                       if f"package:{a}\n" in shell("pm list packages")]
+    saved(chosenApps=apps, blockStartedAt=now() - 5 * MINUTE)
+    see("Blocking is on")
+    missed, slowest, tries = [], 0, 0
+    started = time.time()
+    while time.time() - started < 360:
+        app = apps[tries % len(apps)]
+        how = ("cold", "warm", "first time")[tries // len(apps) % 3]
+        tries += 1
+        shell("input keyevent KEYCODE_HOME")
+        time.sleep(1.5)
+        if how == "cold":
+            shell(f"am force-stop {app}")
+        elif how == "first time":
+            shell(f"pm clear {app}")
+        open_app(app)
+        begun = time.time()
+        while time.time() - begun < 12 and not blocked_screen():
+            time.sleep(0.1)
+        took = time.time() - begun
+        if blocked_screen():
+            slowest = max(slowest, took)
+            continue
+        missed.append(f"{app} ({how})")
+        print("MISSED", app, how, "in front:", in_front(), "phone time:", phone_time())
+        events = shell("dumpsys usagestats").split("\n")
+        recent = [e.strip() for e in events if "ACTIVITY_" in e and "time=" in e][:400]
+        stamp = (phone_time() - datetime.timedelta(seconds=40)).strftime("%Y-%m-%d %H:%M:%S")
+        for e in recent:
+            when = re.search(r'time="([^"]+)"', e)
+            if when and when.group(1) >= stamp:
+                print("   ", e[:230])
+    print(f"Opened {tries} times, slowest {slowest:.1f}s, missed {len(missed)}: {missed}")
+    assert not missed, "a blocked app stayed open"
+    ok("every blocked app was covered, every time")
+
+
+{"blocking": blocking, "timing": timing, "screens": screens, "store": store, "soak": soak}[part]()
 crashes = shell("logcat -d -b crash")
 assert CODE not in crashes, crashes
 print("ALL PASSED")

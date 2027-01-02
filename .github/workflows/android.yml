@@ -97,6 +97,13 @@ jobs:
         include:
           # Pictures for the Play Store listing.
           - { api: 36, part: store, run: 1 }
+          # Opens blocked apps again and again.
+          - { api: 30, part: soak, run: 1 }
+          - { api: 30, part: soak, run: 2 }
+          - { api: 35, part: soak, run: 1 }
+          - { api: 35, part: soak, run: 2 }
+          - { api: 36, part: soak, run: 1 }
+          - { api: 36, part: soak, run: 2 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
