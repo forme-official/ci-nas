@@ -160,7 +160,7 @@ class StampCatalog(stampsText: String, codesText: String) {
         /** The picture for a stamp, made by tools/make_stamps.py. Kept in the build by res/raw/keep.xml. */
         @SuppressLint("DiscouragedApi")
         fun picture(context: Context, art: String): Int = context.resources.getIdentifier(
-            "stamp_" + art.replace("-", "_"), "drawable", "com.formeofficial.ciunas"
+            "stamp_" + art.replace("-", "_"), "drawable", context.packageName
         )
     }
 }

@@ -52,7 +52,7 @@ def wait_for(what, test, seconds=15):
         time.sleep(0.1)
     shot("failed")
     sys.exit(f"FAILED: {what}. In front: {in_front()}\nOn screen: {words()}\n"
-             + shell("logcat -d -t 300 '*:W'")[-6000:])
+             + shell("logcat -d -b crash")[-5000:] + shell("logcat -d -t 300 '*:W'")[-3000:])
 
 
 def screen():
@@ -227,6 +227,8 @@ def blocking():
     see("Add another Ciúnas")
     shot("09-your-ciunas")
     shell("input keyevent KEYCODE_BACK")
+    scroll_to("About Ciúnas")
+    shot("08-settings-more")
     tap("About Ciúnas")
     see("Privacy")
     shot("10-about")
@@ -490,6 +492,7 @@ def screens():
     time.sleep(1)
     shot("25-schedule")
     tap("Start")
+    see("OK")
     time.sleep(1)
     shot("26-time")
     tap("OK")
