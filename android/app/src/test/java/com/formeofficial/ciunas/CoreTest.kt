@@ -272,6 +272,16 @@ class CoreTest {
         assertEquals(100L + 1_000, counter.total(9_000))
     }
 
+    @Test fun readingTheSameEventsAgainChangesNothing() {
+        val foreground = Foreground()
+        repeat(2) {
+            foreground.apply(Event.ACTIVITY_RESUMED, "chat", "Main")
+            foreground.apply(Event.ACTIVITY_PAUSED, "chat", "Main")
+            foreground.apply(Event.ACTIVITY_RESUMED, "home", "Main")
+            assertEquals("home", foreground.app)
+        }
+    }
+
     @Test fun noticesAnAppBeingDeleted() {
         val foreground = Foreground()
         foreground.apply(Event.ACTIVITY_RESUMED, "com.android.packageinstaller", "com.android.packageinstaller.UninstallerActivity")

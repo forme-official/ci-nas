@@ -75,13 +75,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Each twice, as a fault can come and go.
+        run: [1, 2]
         # Android 11, 15 and 16.
         api: [30, 35, 36]
         # Parts of the check that run side by side.
         part: [blocking, timing, screens]
         include:
           # Pictures for the Play Store listing.
-          - { api: 36, part: store }
+          - { api: 36, part: store, run: 1 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -110,12 +112,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-${{ matrix.api }}-${{ matrix.part }}
+          name: screenshots-${{ matrix.api }}-${{ matrix.part }}-${{ matrix.run }}
           path: screenshots
 
       # A small picture of every screen in the log, for looking at without downloading.
       - name: Picture sheet
-        if: always() && matrix.api == 36
+        if: always() && matrix.api == 36 && matrix.run == 1
         run: |
           pip install --quiet pillow
           python3 android/testing/picture_sheet.py screenshots

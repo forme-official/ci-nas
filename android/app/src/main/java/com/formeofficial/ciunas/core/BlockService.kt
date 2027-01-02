@@ -121,7 +121,8 @@ class BlockService : Service() {
         val now = System.currentTimeMillis()
         // The clock was moved back.
         if (readUpTo > now) readUpTo = now
-        // Reads a little again each time, as events can arrive late. Replaying is harmless.
+        // Reads the last few seconds again each time, as a busy phone can report an
+        // app opening late. Replaying is harmless: only the newest one counts.
         val events = usage.queryEvents(readUpTo - OVERLAP, now) ?: return
         val event = UsageEvents.Event()
         while (events.getNextEvent(event)) {
@@ -164,7 +165,7 @@ class BlockService : Service() {
         private const val CHECK_SLOWLY = 1_000L
         private const val WIDGET_EVERY = 5 * 60 * 1_000L
         private const val COVER_AGAIN = 800L
-        private const val OVERLAP = 2_000L
+        private const val OVERLAP = 15_000L
         /** On starting, how far back to look for the app that is open now. */
         private const val LOOK_BACK = 60 * 60 * 1_000L
 

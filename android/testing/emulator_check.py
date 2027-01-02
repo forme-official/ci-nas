@@ -380,6 +380,8 @@ def timing():
     saved(blockStartedAt=now() - 5 * MINUTE)
     see("Blocking is on")
     shell("input keyevent KEYCODE_HOME")
+    wait_for("the Home screen", lambda: APP not in in_front())
+    time.sleep(2)
     ask_to_delete()
     ok(f"deleting paused in {wait_for('the wait before deleting', deleting, 10):.1f}s")
     see("Give it a minute")
