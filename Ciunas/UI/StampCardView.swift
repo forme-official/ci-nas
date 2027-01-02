@@ -208,7 +208,10 @@ struct StampCardView: View {
           .foregroundStyle(Paper.green)
       }
 
-      Text("Fill the card to get \(percent)% off at FORME")
+      (Text("Fill the card to get \(percent)% off at ")
+        // Opens the shop. On a shared picture it is just the address.
+        + Text("[forme-official.com](https://forme-official.com)").underline().bold())
+        .tint(Paper.green)
         .font(.subheadline)
         .foregroundStyle(Paper.ink.opacity(0.7))
         .padding(.top, -8)

@@ -77,10 +77,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -92,13 +98,13 @@ import com.formeofficial.ciunas.core.PlacedStamp
 import com.formeofficial.ciunas.core.StampCard
 import com.formeofficial.ciunas.core.StampCards
 import com.formeofficial.ciunas.core.StampCatalog
+import java.io.File
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Paper colours for the stamp card. */
 private object Paper {
@@ -145,7 +151,14 @@ fun StampCardView(
             )
         }
         Text(
-            "Fill the card to get ${catalog.percent}% off at FORME",
+            buildAnnotatedString {
+                append("Fill the card to get ${catalog.percent}% off at ")
+                // Opens the shop. On a shared picture it is just the address.
+                val look = SpanStyle(Paper.green, fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)
+                withLink(LinkAnnotation.Url(catalog.shopUrl, TextLinkStyles(look))) {
+                    append(catalog.shopUrl.removePrefix("https://"))
+                }
+            },
             style = Look.detail,
             color = Paper.ink.copy(alpha = 0.7f),
             modifier = Modifier.padding(bottom = 4.dp),
